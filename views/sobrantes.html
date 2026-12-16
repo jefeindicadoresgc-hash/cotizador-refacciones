@@ -1,0 +1,53 @@
+<section id="sec-sobrantes" class="card">
+    <h2 class="card-title">📦 Almacén de Piezas Sobrantes y Obsoletas</h2>
+    <p class="subtitle">Carga y consulta el inventario de piezas sobrantes y clasificaciones G3 / G4.</p>
+
+    <div id="alerta-obsoletos-banner" style="display:none; background:#fff4d6; border:1px solid #eed492; color:#92400e; padding:11px 15px; border-radius:12px; margin-bottom:16px; font-size:0.82rem; font-weight:600;">
+        ⚠️ El listado de piezas obsoletas (G3/G4) lleva más de 7 días sin actualizarse.
+    </div>
+
+    <div style="display: flex; gap: 16px; margin-top: 14px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 260px; padding: 20px; border: 1.5px dashed #cfc7b2; border-radius: 14px; text-align: center; background: var(--fondo-pagina);">
+            <h3 style="margin-top:0; margin-bottom:10px; font-size:0.95rem; color:var(--color-error);">🚨 Piezas Sobrantes</h3>
+            <input type="file" id="excel-sobrantes" accept=".xlsx, .xls, .csv" style="display:none;" onchange="window.procesarExcelSobrantes(event)">
+            <button type="button" class="btn-danger" onclick="document.getElementById('excel-sobrantes').click()">📂 Subir Sobrantes</button>
+        </div>
+        <div style="flex: 1; min-width: 260px; padding: 20px; border: 1.5px dashed #cfc7b2; border-radius: 14px; text-align: center; background: var(--fondo-pagina);">
+            <h3 style="margin-top:0; margin-bottom:10px; font-size:0.95rem; color:var(--color-alerta);">⚠️ Piezas Obsoletas (G3/G4)</h3>
+            <input type="file" id="excel-obsoletos" accept=".xlsx, .xls, .csv" style="display:none;" onchange="window.procesarExcelObsoletos(event)">
+            <button type="button" class="btn-oscuro" onclick="document.getElementById('excel-obsoletos').click()">📂 Subir Obsoletos</button>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 16px; margin-top: 26px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 300px;">
+            <h3 style="margin-bottom: 10px; font-size: 0.85rem; text-transform: uppercase;">Últimos Sobrantes</h3>
+            <div class="table-container" style="max-height: 300px; overflow-y: auto; margin-top:0;">
+                <table id="tabla-sobrantes-db">
+                    <thead style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Serie</th>
+                            <th>Descripción</th>
+                            <th style="text-align:center;">Cant.</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <div style="flex: 1; min-width: 300px;">
+            <h3 style="margin-bottom: 10px; font-size: 0.85rem; text-transform: uppercase;">Últimos Obsoletos (G3/G4)</h3>
+            <div class="table-container" style="max-height: 300px; overflow-y: auto; margin-top:0;">
+                <table id="tabla-obsoletos-db">
+                    <thead style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Serie</th>
+                            <th>Clasificación</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>

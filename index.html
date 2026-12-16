@@ -4,11 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cotizador Hyundai Coatzacoalcos</title>
+    <title>Refacciones y Accesorios — Hyundai Coatzacoalcos</title>
 
-    <!-- LIBRERÍAS DE ESTILOS E ICONOS PROFESIONALES -->
-    <link rel="stylesheet" href="./style.css">
-    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <!-- ESTILO EDITORIAL UNIFICADO CON MAIN -->
+    <link rel="stylesheet" href="./css/style.css">
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 
     <!-- LIBRERÍAS EXTERNAS (PDF, Alertas, Excel, Gráficos) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -16,58 +16,102 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
-    <!-- BANNER HACK 2099 -->
-    <div id="banner-prueba">⚠️ MODO DE PRUEBA ACTIVO (Hack 2099) - Las cotizaciones NO se guardarán en la nube ⚠️</div>
+    <!-- BANNER MODO PRUEBA (2099) -->
+    <div id="banner-prueba">⚠️ MODO DE PRUEBA ACTIVO (Hack 2099) — Las cotizaciones NO se guardarán en la nube</div>
 
-    <div class="dashboard">
-        <!-- BARRA LATERAL (SIDEBAR) -->
-        <aside class="sidebar">
-            <div class="logo-area">
-                <h2>HYUNDAI</h2>
-                <p>Coatzacoalcos</p>
-            </div>
-
-            <nav class="menu" id="main-menu">
-                <button class="menu-btn" id="btn-nav-nueva">
-                    <i class='bx bx-plus-circle'></i> Nueva Cotización
-                </button>
-                <button class="menu-btn" id="btn-nav-buscador">
-                    <i class='bx bx-search-alt-2'></i> Buscar por VIN
-                </button>
-                <button class="menu-btn active" id="btn-nav-inventario">
-                    <i class='bx bx-package'></i> Inventario y Ubicaciones
-                </button>
-                <button class="menu-btn" id="btn-nav-sobrantes">
-                    <i class='bx bx-archive-in'></i> Almacén y Obsoletos
-                </button>
-                <button class="menu-btn" id="btn-nav-pedido">
-                    <i class='bx bx-calculator'></i> Cálculo de Pedido
-                </button>
-                <button class="menu-btn" id="btn-nav-layout">
-                    <i class='bx bx-map-alt'></i> Layout Almacén
-                </button>
-                <button class="menu-btn" id="btn-nav-kpi">
-                    <i class='bx bx-bar-chart-alt-2'></i> Dashboard KPI
+    <!-- MENÚ LATERAL FLOTANTE RETRAÍBLE (MISMO DISEÑO QUE MAIN) -->
+    <aside class="dock-flotante-izq" id="dockMenu" aria-label="Menú Refacciones y Accesorios">
+        <div class="dock-columna">
+            <nav class="action-wrap menu" id="main-menu">
+                <button type="button" class="action menu-btn" id="btn-nav-nueva">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                    </span>
+                    <span class="action-content" data-content="Nueva Cotización"></span>
                 </button>
 
-                <!-- Separador elegante para el módulo de ACME / Corporativo -->
-                <div style="height: 1px; background: #e2e8f0; margin: 15px 0;"></div>
+                <button type="button" class="action menu-btn" id="btn-nav-buscador">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </span>
+                    <span class="action-content" data-content="Buscar por VIN"></span>
+                </button>
 
-                <button class="menu-btn" id="btn-nav-acme">
-                    <i class='bx bx-buildings'></i> Ventas y Compras
+                <button type="button" class="action menu-btn active" id="btn-nav-inventario" data-libre="true">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                    </span>
+                    <span class="action-content" data-content="Inventario y Ubicaciones"></span>
+                </button>
+
+                <button type="button" class="action menu-btn" id="btn-nav-sobrantes">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+                    </span>
+                    <span class="action-content" data-content="Almacén y Obsoletos"></span>
+                </button>
+
+                <button type="button" class="action menu-btn" id="btn-nav-pedido">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+                    </span>
+                    <span class="action-content" data-content="Cálculo de Pedido"></span>
+                </button>
+
+                <button type="button" class="action menu-btn" id="btn-nav-layout">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+                    </span>
+                    <span class="action-content" data-content="Layout Almacén"></span>
+                </button>
+
+                <div class="dock-divider"></div>
+
+                <button type="button" class="action menu-btn" id="btn-nav-acme" data-libre="true">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    </span>
+                    <span class="action-content" data-content="Ventas y Compras (Planta)"></span>
+                </button>
+
+                <button type="button" class="action menu-btn" id="btn-nav-accesorios" data-libre="true">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M5 17H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1l2-3h12l2 3h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+                    </span>
+                    <span class="action-content" data-content="Venta de Accesorios"></span>
                 </button>
             </nav>
+        </div>
 
-            <div class="candado-status" id="candado-status">
-                <i class='bx bx-lock-alt'></i> Candado VIN Activo
+        <div class="dock-flecha-wrap">
+            <button type="button" class="dock-flecha-btn" id="btnToggleDock" title="Ocultar / Mostrar barra">
+                <div class="button-box">
+                    <span class="button-elem"><svg viewBox="0 0 46 40" xmlns="http://www.w3.org/2000/svg"><path d="M46 20.038c0-.7-.3-1.5-.8-2.1l-16-17c-1.1-1-3.2-1.4-4.4-.3-1.2 1.1-1.2 3.3 0 4.4l11.3 11.9H3c-1.7 0-3 1.3-3 3s1.3 3 3 3h33.1l-11.3 11.9c-1 1-1.2 3.3 0 4.4 1.2 1.1 3.3.8 4.4-.3l16-17c.5-.5.8-1.1.8-1.9z" transform="rotate(180 23 20)"></path></svg></span>
+                    <span class="button-elem"><svg viewBox="0 0 46 40" xmlns="http://www.w3.org/2000/svg"><path d="M46 20.038c0-.7-.3-1.5-.8-2.1l-16-17c-1.1-1-3.2-1.4-4.4-.3-1.2 1.1-1.2 3.3 0 4.4l11.3 11.9H3c-1.7 0-3 1.3-3 3s1.3 3 3 3h33.1l-11.3 11.9c-1 1-1.2 3.3 0 4.4 1.2 1.1 3.3.8 4.4-.3l16-17c.5-.5.8-1.1.8-1.9z" transform="rotate(180 23 20)"></path></svg></span>
+                </div>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ÁREA DE TRABAJO EDITORIAL (MISMO LAYOUT QUE MAIN) -->
+    <div class="area-trabajo" id="areaTrabajo">
+        <header class="admin-topbar">
+            <div>
+                <h1 class="titulo-seccion" id="tituloRefacciones">Refacciones y Accesorios · Hyundai Coatzacoalcos</h1>
+                <div class="subtitulo-centrado">CRUFER 2000 S. DE R.L. DE C.V. · SISTEMA INTEGRAL DE ALMACÉN</div>
             </div>
-        </aside>
 
-        <!-- CARCASA CENTRAL DONDE SE INYECTAN LOS ARCHIVOS HTML (Fetch API) -->
+            <div class="admin-controles">
+                <div class="status-pill" id="candado-status">
+                    <i class='bx bx-lock-alt'></i> Candado VIN Activo
+                </div>
+            </div>
+        </header>
+
+        <!-- CARCASA CENTRAL DONDE SE INYECTAN LAS VISTAS (./views/*.html) -->
         <main class="main-content" id="content-area"></main>
     </div>
 
@@ -75,12 +119,11 @@
          MODALES GLOBALES (VENTANAS FLOTANTES)
          ========================================== -->
 
-    <!-- 1. Modal del Buscador -->
+    <!-- 1. Modal del Buscador de Piezas -->
     <div id="modal-buscador" class="modal-overlay">
         <div class="modal-content">
-            <span class="modal-close"
-                onclick="document.getElementById('modal-buscador').style.display='none'">&times;</span>
-            <h3 style="color:var(--hyundai-blue); margin-top:0;">🔍 Resultados de Búsqueda</h3>
+            <span class="modal-close" onclick="document.getElementById('modal-buscador').style.display='none'">&times;</span>
+            <h3 style="margin-top:0;">🔍 Resultados de Búsqueda</h3>
             <div class="modal-table-container">
                 <table>
                     <thead>
@@ -97,71 +140,138 @@
         </div>
     </div>
 
-    <!-- 2. Modal de Asignar Ubicación (Modo Inteligente) -->
+    <!-- 2. Modal de Asignar Ubicación -->
     <div id="modal-asignar-ubi" class="modal-overlay">
-        <div class="modal-content" style="max-width: 900px;">
-            <span class="modal-close"
-                onclick="document.getElementById('modal-asignar-ubi').style.display='none'">&times;</span>
-            <h3 style="color:var(--success); margin-top:0;">⚙️ Asignación Visual de Lugar</h3>
-            <p style="font-size:13px; color:var(--text-muted);">Selecciona la zona principal para la pieza <strong
-                    id="modal-ubi-serie" style="color:var(--hyundai-blue);"></strong>.</p>
+        <div class="modal-content" style="max-width: 920px;">
+            <span class="modal-close" onclick="document.getElementById('modal-asignar-ubi').style.display='none'">&times;</span>
+            <h3 style="margin-top:0;">⚙️ Asignación Visual de Lugar</h3>
+            <p style="font-size:13px; color:var(--texto-secundario);">Selecciona la zona y el nivel/sección para la pieza <strong id="modal-ubi-serie" style="color:var(--texto-principal);"></strong>.</p>
 
             <div class="input-group">
-                <label style="color:var(--hyundai-blue);">1. Elige el Anaquel en el Mapa:</label>
+                <label>1. Elige el Anaquel o Zona en el Mapa:</label>
                 <div id="modal-asignar-mapas-container"></div>
                 <input type="hidden" id="modal-ubi-key-seleccionada">
                 <input type="hidden" id="modal-ubi-nombre-seleccionado">
             </div>
 
-            <!-- CONTENEDOR DEL MICRO-GRID (5 Niveles) -->
             <div id="contenedor-micro-grid-asignar" style="display: none; margin-bottom: 15px;"></div>
 
             <input type="hidden" id="modal-ubi-extra">
 
-            <button class="btn-primary" id="btn-guardar-coordenada"
-                style="background: linear-gradient(135deg, var(--success) 0%, #00a85d 100%); width: 100%; margin-top: 10px; display:none;"
+            <button class="btn-oscuro" id="btn-guardar-coordenada"
+                style="width: 100%; height: 42px; justify-content: center; margin-top: 10px; display:none;"
                 onclick="window.guardarUbicacionDefinitiva()">💾 Guardar Coordenada Exacta</button>
         </div>
     </div>
 
     <!-- 3. Modal Mapa del Cotizador (Solo lectura al darle Localizar) -->
     <div id="modal-mapa" class="modal-overlay">
-        <div class="modal-content" style="max-width: 900px; text-align: center;">
-            <span class="modal-close"
-                onclick="document.getElementById('modal-mapa').style.display='none'">&times;</span>
-            <h3 style="color:var(--hyundai-light); margin-top:0;">📍 Ubicación de la Pieza</h3>
-            <p id="mapa-pieza-info" style="font-weight:bold; color:var(--text-main); margin-bottom:20px;"></p>
+        <div class="modal-content" style="max-width: 920px; text-align: center;">
+            <span class="modal-close" onclick="document.getElementById('modal-mapa').style.display='none'">&times;</span>
+            <h3 style="margin-top:0;">📍 Ubicación de la Pieza</h3>
+            <p id="mapa-pieza-info" style="font-weight:bold; color:var(--texto-principal); margin-bottom:20px;"></p>
             <div id="modal-mapa-content"></div>
         </div>
     </div>
 
-    <!-- 4. Modal Zoom Almacén (Command Center con Drag & Drop) -->
+    <!-- 4. Modal Zoom Almacén (Command Center con Diseño de Anaquel Físico) -->
     <div id="modal-ver-anaquel" class="modal-overlay">
-        <div class="modal-content" style="max-width: 1050px; text-align: center;">
-            <span class="modal-close"
-                onclick="document.getElementById('modal-ver-anaquel').style.display='none'">&times;</span>
-            <h2 style="color:var(--hyundai-blue); margin-top:0; text-transform: uppercase; font-weight:800; letter-spacing:1px;"
+        <div class="modal-content" style="max-width: 1120px; text-align: center;">
+            <span class="modal-close" onclick="window.cerrarModalAnaquel()">&times;</span>
+            <h2 style="margin-top:0; text-transform: uppercase; font-weight:700; letter-spacing:-0.01em;"
                 id="titulo-ver-anaquel">🔍 COMMAND CENTER</h2>
-            <div id="contenedor-micro-grid-ver" style="margin-top: 20px;"></div>
+            <div id="contenedor-micro-grid-ver" style="margin-top: 14px;"></div>
+        </div>
+    </div>
+
+    <!-- 5. Modal Gestión de Asesores (Módulo Accesorios) -->
+    <div id="modal-acc-asesores" class="modal-overlay">
+        <div class="modal-content" style="max-width: 780px;">
+            <span class="modal-close" id="btn-acc-cerrar-asesores">&times;</span>
+            <h3 style="margin-top:0;">Directorio de Asesores (Accesorios)</h3>
+            <p class="subtitle" style="margin-bottom: 18px;">Registra el ID de vendedor del reporte para cruzarlo automáticamente con su nombre.</p>
+
+            <div style="display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap;">
+                <input type="text" id="acc-input-id" placeholder="ID (Ej. 241)" style="max-width: 160px;">
+                <input type="text" id="acc-input-nombre" placeholder="Nombre completo del asesor" style="flex: 1; min-width: 220px;">
+                <button type="button" class="btn-oscuro" id="btn-acc-guardar-asesor">+ Añadir</button>
+            </div>
+
+            <div class="modal-table-container" style="max-height: 320px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 20%;">ID</th>
+                            <th style="width: 60%; text-align:left;">Nombre</th>
+                            <th style="width: 20%; text-align: center;">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="acc-lista-asesores"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Modal Analítica KPI (Módulo Accesorios) -->
+    <div id="modal-acc-kpi" class="modal-overlay">
+        <div class="modal-content" style="max-width: 1020px;">
+            <span class="modal-close" id="btn-acc-cerrar-kpi">&times;</span>
+            <h3 style="margin-top:0;">Analítica de Ventas de Accesorios (KPI)</h3>
+
+            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+                <label style="font-size: 12px; font-weight: 700; color: var(--texto-secundario); text-transform: uppercase;">Filtrar Rendimiento:</label>
+                <select id="acc-filtro-anio-kpi" class="admin-select" style="width: 110px;"></select>
+                <select id="acc-filtro-mes-kpi" class="admin-select" style="width: 220px;">
+                    <option value="ANUAL">TODO EL AÑO (ANUAL)</option>
+                    <option value="ENERO">Enero</option>
+                    <option value="FEBRERO">Febrero</option>
+                    <option value="MARZO">Marzo</option>
+                    <option value="ABRIL">Abril</option>
+                    <option value="MAYO">Mayo</option>
+                    <option value="JUNIO">Junio</option>
+                    <option value="JULIO">Julio</option>
+                    <option value="AGOSTO">Agosto</option>
+                    <option value="SEPTIEMBRE">Septiembre</option>
+                    <option value="OCTUBRE">Octubre</option>
+                    <option value="NOVIEMBRE">Noviembre</option>
+                    <option value="DICIEMBRE">Diciembre</option>
+                </select>
+            </div>
+
+            <div class="modal-table-container" style="max-height: 420px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="text-align:left;">Asesor</th>
+                            <th style="text-align: center;">Facturas Emitidas</th>
+                            <th style="text-align: right;">Costo Acum.</th>
+                            <th style="text-align: right;">Venta Neta Acum.</th>
+                            <th style="text-align: right;">Venta c/IVA Acum.</th>
+                            <th style="text-align: right;">Utilidad Generada</th>
+                        </tr>
+                    </thead>
+                    <tbody id="acc-tbody-kpi"></tbody>
+                </table>
+            </div>
         </div>
     </div>
 
     <!-- ==========================================
-         SCRIPTS MODULARES
+         SCRIPTS MODULARES ORGANIZADOS
          ========================================== -->
-    <script type="module" src="./firebase-config.js"></script>
-    <script type="module" src="./layout.js"></script>
-    <script type="module" src="./anaquel.js"></script>
-    <script type="module" src="./whatsapp.js"></script>
-    <script type="module" src="./inventario.js"></script>
-    <script type="module" src="./sobrantes.js"></script>
-    <script type="module" src="./obsoletos.js"></script>
-    <script type="module" src="./recrear.js"></script>
-    <script type="module" src="./pedido.js"></script>
-    <script type="module" src="./kpi.js"></script>
-    <script type="module" src="./cotizador.js"></script>
-    <script type="module" src="./app.js"></script>
-    <script type="module" src="./acme.js"></script>
+    <script type="module" src="./js/config/firebase.js"></script>
+    <script type="module" src="./js/modules/layout.js"></script>
+    <script type="module" src="./js/modules/anaquel.js"></script>
+    <script type="module" src="./js/modules/whatsapp.js"></script>
+    <script type="module" src="./js/modules/inventario.js"></script>
+    <script type="module" src="./js/modules/sobrantes.js"></script>
+    <script type="module" src="./js/modules/obsoletos.js"></script>
+    <script type="module" src="./js/modules/recrear.js"></script>
+    <script type="module" src="./js/modules/pedido.js"></script>
+    <script type="module" src="./js/modules/cotizador.js"></script>
+    <script type="module" src="./js/modules/acme.js"></script>
+    <script type="module" src="./js/modules/accesorios.js"></script>
+    <script type="module" src="./js/main.js"></script>
 </body>
 
 </html>

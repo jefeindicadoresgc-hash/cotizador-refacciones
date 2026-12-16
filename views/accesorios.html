@@ -1,0 +1,113 @@
+<section id="sec-accesorios" class="card">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h2 class="card-title" style="margin-bottom:4px;">Venta de Accesorios Hyundai</h2>
+            <p class="subtitle" style="margin-bottom: 0;">Cruce de facturas CRF, utilidades por asesor, exportación Excel y analítica KPI</p>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="btn-pildora" id="btn-acc-abrir-asesores">👥 Gestión de Asesores</button>
+            <button type="button" class="btn-oscuro" id="btn-acc-abrir-kpi">📊 Analítica KPI</button>
+        </div>
+    </div>
+
+    <!-- PANEL DE CONTROLES Y CARGA DE EXCELS -->
+    <div class="acc-controls-panel">
+        <div class="acc-control-card">
+            <label for="acc-anio-reporte">Periodo Operativo</label>
+            <div style="display: flex; gap: 8px;">
+                <select id="acc-anio-reporte" style="width: 100px;"></select>
+                <select id="acc-mes-reporte" style="flex: 1;">
+                    <option value="ENERO">Enero</option>
+                    <option value="FEBRERO">Febrero</option>
+                    <option value="MARZO">Marzo</option>
+                    <option value="ABRIL">Abril</option>
+                    <option value="MAYO">Mayo</option>
+                    <option value="JUNIO">Junio</option>
+                    <option value="JULIO">Julio</option>
+                    <option value="AGOSTO">Agosto</option>
+                    <option value="SEPTIEMBRE">Septiembre</option>
+                    <option value="OCTUBRE">Octubre</option>
+                    <option value="NOVIEMBRE">Noviembre</option>
+                    <option value="DICIEMBRE">Diciembre</option>
+                </select>
+            </div>
+            <span id="acc-estado-periodo" class="acc-file-name">Sin cargar</span>
+        </div>
+
+        <div class="acc-control-card">
+            <label>1. Clientes (rptvendetmov)</label>
+            <input type="file" id="acc-file-clientes" accept=".xls,.xlsx,.csv" style="display: none;">
+            <button type="button" class="btn-pildora acc-upload-btn" id="btn-acc-fake-clientes">📂 Seleccionar Archivo</button>
+            <span id="acc-name-clientes" class="acc-file-name">Ningún archivo seleccionado</span>
+        </div>
+
+        <div class="acc-control-card">
+            <label>2. Utilidades (rptvenrefasedet)</label>
+            <input type="file" id="acc-file-utilidades" accept=".xls,.xlsx,.csv" style="display: none;">
+            <button type="button" class="btn-pildora acc-upload-btn" id="btn-acc-fake-utilidades">📂 Seleccionar Archivo</button>
+            <span id="acc-name-utilidades" class="acc-file-name">Ningún archivo seleccionado</span>
+        </div>
+
+        <div class="acc-control-card">
+            <label>3. Cruce de Información</label>
+            <button type="button" class="btn-oscuro" id="btn-acc-procesar" style="width: 100%; height: 42px;">⚙️ Procesar Datos</button>
+            <span class="acc-file-name">Cruza CRF, clientes y asesores</span>
+        </div>
+    </div>
+
+    <!-- TARJETAS RESUMEN DEL PERIODO -->
+    <div class="kpi-grid" style="margin-top: 16px;">
+        <div class="kpi-card">
+            <h4>Facturas (CRF)</h4>
+            <p id="acc-kpi-facturas">0</p>
+        </div>
+        <div class="kpi-card">
+            <h4>Costo Total (M)</h4>
+            <p id="acc-kpi-costo">$0.00</p>
+        </div>
+        <div class="kpi-card">
+            <h4>Venta Neta (J)</h4>
+            <p id="acc-kpi-venta">$0.00</p>
+        </div>
+        <div class="kpi-card">
+            <h4>Venta c/IVA (L)</h4>
+            <p id="acc-kpi-venta-iva">$0.00</p>
+        </div>
+        <div class="kpi-card success">
+            <h4>Utilidad Total (N)</h4>
+            <p id="acc-kpi-utilidad">$0.00</p>
+        </div>
+    </div>
+
+    <!-- TABLA DE RESULTADOS -->
+    <div class="table-container" style="max-height: 450px; overflow-y: auto;">
+        <table id="acc-tabla-resultados" class="acme-data-table">
+            <thead style="position: sticky; top: 0; z-index: 2;">
+                <tr>
+                    <th>Factura (CRF)</th>
+                    <th>Cliente</th>
+                    <th style="text-align: center;">ID Vendedor</th>
+                    <th>Nombre Asesor</th>
+                    <th style="text-align: right;">Costo (M)</th>
+                    <th style="text-align: right;">Venta (J)</th>
+                    <th style="text-align: right;">Venta c/IVA (L)</th>
+                    <th style="text-align: right;">Utilidad (N)</th>
+                </tr>
+            </thead>
+            <tbody id="acc-tbody-resultados">
+                <tr>
+                    <td colspan="8" style="text-align: center; color: var(--texto-secundario); padding: 24px;">
+                        Selecciona un periodo o sube los archivos de Clientes y Utilidades para comenzar.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- BARRA DE ACCIONES -->
+    <div class="actions-footer" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap;">
+        <button type="button" class="btn-danger" id="btn-acc-borrar-mes">🗑 Borrar Mes Actual</button>
+        <button type="button" class="btn-pildora" id="btn-acc-exportar-excel">⬇ Exportar a Excel</button>
+        <button type="button" class="btn-oscuro" id="btn-acc-guardar-mes">☁ Guardar en Nube</button>
+    </div>
+</section>

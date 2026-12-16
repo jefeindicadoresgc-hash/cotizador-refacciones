@@ -1,0 +1,15 @@
+<section id="sec-buscador" class="card">
+    <h2 class="card-title"><i class='bx bx-search-alt-2' style="color:var(--hyundai-light); margin-right:6px;"></i> Buscador de Cotizaciones por VIN</h2>
+    <p class="subtitle">Por defecto se muestran únicamente las cotizaciones generadas <b>hoy</b>. Busca cualquier VIN histórico para consultar cuántas cotizaciones ha tenido.</p>
+
+    <div class="input-group" style="max-width: 620px; margin-top: 15px;">
+        <label>Buscar por Número de Serie (VIN - 17 dígitos)</label>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <input type="text" id="vin-search" maxlength="25" placeholder="INGRESA O PEGA EL VIN..." style="text-transform: uppercase; flex: 1; min-width: 240px;">
+            <button type="button" class="btn-primary" id="btn-buscar"><i class='bx bx-search'></i> Buscar Historial</button>
+            <button type="button" class="btn-secondary" id="btn-ver-hoy" style="border: 1px solid #cbd5e1;"><i class='bx bx-calendar'></i> Solo Hoy</button>
+        </div>
+    </div>
+
+    <div id="resultados-busqueda" style="margin-top: 25px;"></div>
+</section>

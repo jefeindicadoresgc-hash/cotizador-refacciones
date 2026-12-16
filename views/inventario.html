@@ -1,0 +1,39 @@
+<section id="sec-inventario" class="card">
+    <h2 class="card-title">📋 Inventario y Gestión de Ubicaciones</h2>
+    <p class="subtitle">Obligatorio subir el reporte de inventario diario para habilitar el uso del sistema de refacciones.</p>
+
+    <div id="panel-ultima-carga" style="background: #fbeae8; border: 1.5px solid var(--color-error); border-radius: 12px; padding: 14px; margin-top: 12px; text-align: center;">
+        <p style="margin: 0; font-size: 0.95rem; color: var(--color-error); font-weight: 700;" id="fecha-ultima-carga-lbl">Última vez que se subió: Verificando en la Nube...</p>
+    </div>
+
+    <div style="margin-top:16px; padding:26px; border: 1.5px dashed #cfc7b2; text-align:center; border-radius:14px; background: var(--fondo-pagina);">
+        <input type="file" id="excel-inventario" accept=".xlsx, .xls, .csv" style="display:none;" onchange="window.procesarExcelInventario(event)">
+        <button type="button" class="btn-oscuro" onclick="document.getElementById('excel-inventario').click()">📂 Cargar Inventario de Hoy</button>
+        <p id="upload-status-inv" style="margin-top:10px; font-size:0.8rem; color:var(--texto-secundario); font-weight:600;"></p>
+    </div>
+
+    <div style="margin-top:26px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 12px;">
+            <h3 style="margin: 0; font-size: 0.95rem; text-transform: uppercase;">Mapa de Inventario Físico</h3>
+            <div style="display:flex; gap:10px; align-items:center; flex:1; max-width:380px;">
+                <input type="text" id="filtro-inventario" class="admin-input" style="width:100%;" placeholder="🔍 Filtrar por No. Parte, descripción o ubicación..." oninput="window.filtrarTablaInventario()">
+            </div>
+        </div>
+        <div class="table-container" style="max-height: 460px; overflow-y: auto; margin-top: 0;">
+            <table id="tabla-inventario-db">
+                <thead style="position: sticky; top: 0; z-index: 1;">
+                    <tr>
+                        <th>No. Parte</th>
+                        <th>Descripción</th>
+                        <th>Precio</th>
+                        <th style="text-align:center;">Disp.</th>
+                        <th style="text-align:center;">Ubicación Actual</th>
+                        <th style="text-align:center;">Últ. Conteo</th>
+                        <th style="width: 140px; text-align: center;">Acción</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</section>

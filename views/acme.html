@@ -1,0 +1,95 @@
+<section id="sec-acme" class="card">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h2 class="card-title" style="margin-bottom:4px;">Ventas y Compras (Planta)</h2>
+            <p class="subtitle" style="margin-bottom: 0;">Módulo de Inteligencia de Negocio y Seguimiento Operativo</p>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <input type="month" id="acme-month" class="admin-input" style="width: auto; font-weight: 700;">
+            <button type="button" id="btn-acme-load" class="btn-pildora">↻ Cargar</button>
+            <button type="button" id="btn-acme-save" class="btn-oscuro">☁ Guardar Nube</button>
+        </div>
+    </div>
+
+    <!-- PANEL VENTAS -->
+    <div class="table-container" style="padding: 18px; margin-bottom: 20px; background: var(--fondo-pagina);">
+        <h3 style="margin-top: 0; margin-bottom: 14px; font-size: 0.92rem; text-transform: uppercase;">Ventas Refacciones (Sin IVA)</h3>
+
+        <div class="form-grid" style="margin-bottom: 16px;">
+            <div class="input-group" style="background: var(--fondo-tarjeta); padding: 14px; border-radius: 12px; border: 1px dashed #cfc7b2;">
+                <label>1. Reporte Mostrador (.xlsx):</label>
+                <input type="file" id="acme-file-mostrador" accept=".xls,.xlsx" style="padding: 4px; border: none; background: transparent;">
+            </div>
+            <div class="input-group" style="background: var(--fondo-tarjeta); padding: 14px; border-radius: 12px; border: 1px dashed #cfc7b2;">
+                <label>2. Reporte Taller (.xlsx):</label>
+                <input type="file" id="acme-file-taller" accept=".xls,.xlsx" style="padding: 4px; border: none; background: transparent;">
+            </div>
+        </div>
+
+        <table class="acme-data-table">
+            <thead>
+                <tr>
+                    <th style="text-align: left; width: 25%;">Concepto</th>
+                    <th style="text-align: center; width: 25%;">Mostrador</th>
+                    <th style="text-align: center; width: 25%;">Taller</th>
+                    <th style="text-align: right; width: 25%;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="font-weight: 700; color: var(--texto-secundario);">Objetivo</td>
+                    <td><input type="text" id="obj-mostrador" style="text-align: center;" value="0"></td>
+                    <td><input type="text" id="obj-taller" style="text-align: center;" value="0"></td>
+                    <td id="obj-total" style="text-align: right; font-weight: 700;">$0.00</td>
+                </tr>
+                <tr>
+                    <td style="font-weight: 700; color: var(--texto-secundario);">Venta</td>
+                    <td id="ven-mostrador" style="text-align: center; font-weight: 700;">0.00</td>
+                    <td id="ven-taller" style="text-align: center; font-weight: 700;">0.00</td>
+                    <td id="ven-total" style="text-align: right; font-weight: 700;">$0.00</td>
+                </tr>
+                <tr>
+                    <td style="font-weight: 700; color: var(--texto-secundario);">Costo</td>
+                    <td id="cos-mostrador" style="text-align: center; font-weight: 700;">0.00</td>
+                    <td id="cos-taller" style="text-align: center; font-weight: 700;">0.00</td>
+                    <td id="cos-total" style="text-align: right; font-weight: 700;">$0.00</td>
+                </tr>
+                <tr class="row-total" style="background: var(--fondo-suave);">
+                    <td style="font-weight: 700;">Utilidad</td>
+                    <td id="uti-mostrador" style="text-align: center; font-weight: 700;">$0.00</td>
+                    <td id="uti-taller" style="text-align: center; font-weight: 700;">$0.00</td>
+                    <td id="uti-total" style="text-align: right; font-weight: 700; color: var(--color-ok);">$0.00</td>
+                </tr>
+            </tbody>
+        </table>
+        <div style="text-align: right; margin-top: 12px; font-size: 0.92rem; font-weight: 700;">
+            ALCANCE TOTAL: <span id="alcance-total" style="font-size: 1.25rem;">0%</span>
+        </div>
+    </div>
+
+    <!-- PANEL COMPRAS -->
+    <div class="table-container" style="padding: 18px; background: var(--fondo-pagina);">
+        <h3 style="margin-top: 0; margin-bottom: 14px; font-size: 0.92rem; text-transform: uppercase;">Compras VS Objetivos</h3>
+        <table class="acme-data-table">
+            <thead>
+                <tr>
+                    <th style="text-align: left; width: 25%;">Líneas</th>
+                    <th style="text-align: center; width: 20%;">Objetivo</th>
+                    <th style="text-align: center; width: 20%;">Compras Reales</th>
+                    <th style="text-align: center; width: 15%;">Alcance</th>
+                    <th style="text-align: right; width: 20%;">Faltante / Excedente</th>
+                </tr>
+            </thead>
+            <tbody id="compras-tbody"></tbody>
+            <tfoot>
+                <tr class="row-total" style="background: var(--fondo-suave); border-top: 2px solid var(--texto-principal);">
+                    <td style="font-weight: 700;">TOTALES</td>
+                    <td id="comp-obj-total" style="text-align: center; font-weight: 700;">$0.00</td>
+                    <td id="comp-real-total" style="text-align: center; font-weight: 700;">$0.00</td>
+                    <td id="comp-alcance-total" style="text-align: center; font-weight: 700;">0%</td>
+                    <td id="comp-dif-total" style="text-align: right; font-weight: 700;">$0.00</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</section>

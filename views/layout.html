@@ -1,0 +1,14 @@
+<section id="sec-layout" class="card">
+    <h2 class="card-title">🗺️ Layout del Almacén</h2>
+    <p class="subtitle">Busca un número de parte para iluminar su zona correspondiente o haz clic en cualquier anaquel o zona para abrir su Command Center.</p>
+
+    <div class="input-group" style="max-width: 440px; margin-top: 14px; margin-bottom: 18px;">
+        <label>Buscar Pieza en Mapa</label>
+        <div style="display: flex; gap: 10px;">
+            <input type="text" id="input-buscar-mapa" placeholder="Escribe el No. Parte y presiona Enter..." style="text-transform: uppercase;">
+            <button type="button" class="btn-oscuro" onclick="window.buscarEnMapaGeneral()">Localizar</button>
+        </div>
+    </div>
+
+    <div id="mapas-general-container"></div>
+</section>
