@@ -4,16 +4,19 @@ import { collection, query, where, orderBy, limit, getDocs } from "https://www.g
 import { escapeHTML, formatMoney, getTodayDDMMYYYY, isSameDayEsMX, parseDDMMYYYYToTime } from "./utils/formatters.js";
 import { cargarSobrantesDesdeDB } from "./modules/sobrantes.js";
 import { cargarInventarioDesdeDB, actualizarBannerInventario } from "./modules/inventario.js";
+import { cargarCatalogoCotizadasDesdeDB } from "./modules/catalogoCotizadas.js";
 import { cargarObsoletosDesdeDB } from "./modules/obsoletos.js";
 import { recrearCotizacion } from "./modules/recrear.js";
+import { inicializarMonitorOrdenesPedidos, montarVistaOrdenesPedidos } from "./modules/ordenesPedidos.js";
+import { iniciarLepaRefacciones, evaluarAlertasLepa } from "./modules/lepa.js";
 
 const VISTAS_PERMITIDAS = new Set([
     "nueva", "buscador", "inventario", "sobrantes",
-    "pedido", "layout", "acme", "accesorios"
+    "pedido", "layout", "ordenes", "acme", "accesorios"
 ]);
 
 // Vistas que no dependen de la carga diaria del inventario de refacciones
-const VISTAS_LIBRES = new Set(["inventario", "acme", "accesorios"]);
+const VISTAS_LIBRES = new Set(["inventario", "ordenes", "acme", "accesorios"]);
 
 const TITULOS_VISTAS = {
     nueva: "Generar Cotización · Hyundai Coatzacoalcos",
@@ -22,6 +25,7 @@ const TITULOS_VISTAS = {
     sobrantes: "Almacén y Obsoletos · Hyundai Coatzacoalcos",
     pedido: "Cálculo de Pedido · Hyundai Coatzacoalcos",
     layout: "Layout del Almacén · Hyundai Coatzacoalcos",
+    ordenes: "Control de Órdenes · Hyundai Coatzacoalcos",
     acme: "Ventas y Compras (Planta) · Hyundai Coatzacoalcos",
     accesorios: "Venta de Accesorios · Hyundai Coatzacoalcos"
 };
@@ -54,6 +58,7 @@ document.addEventListener("keydown", (e) => {
         if (banner) banner.style.display = window.modoPrueba ? "block" : "none";
 
         actualizarBannerInventario();
+        evaluarAlertasLepa(false);
 
         Swal.fire({
             toast: true,
@@ -84,8 +89,13 @@ window.onload = async () => {
     await Promise.all([
         cargarSobrantesDesdeDB(),
         cargarInventarioDesdeDB(),
+        cargarCatalogoCotizadasDesdeDB(),
         cargarObsoletosDesdeDB()
     ]);
+
+    // Monitor ligero en tiempo real de Control de Órdenes (badge + Lepa)
+    inicializarMonitorOrdenesPedidos();
+    iniciarLepaRefacciones();
 
     document.querySelectorAll(".menu-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -102,14 +112,18 @@ window.onload = async () => {
         areaTrabajo.classList.toggle("dock-oculto", escondido);
     });
 
-    if (!window.inventarioAlDia && !window.modoPrueba) {
+    const vistaInicialParam = new URLSearchParams(window.location.search).get("vista");
+    if (vistaInicialParam === "ordenes") {
+        await window.cambiarVista("ordenes");
+    } else if (!window.inventarioAlDia && !window.modoPrueba) {
         await window.cambiarVista("inventario");
         actualizarBannerInventario();
+        evaluarAlertasLepa(false);
 
         Swal.fire({
             icon: "error",
             title: "🔒 Sistema de Refacciones Bloqueado",
-            html: `Debes subir el reporte de inventario de <b>HOY</b> para habilitar cotizaciones y almacén.<br><small>(Ventas/Compras y Accesorios siguen disponibles)</small><br><br><span style="color:#E63312; font-weight:bold;">Última vez que se subió: ${escapeHTML(window.fechaUltimoInventario)}</span>`,
+            html: `Debes subir el reporte de inventario de <b>HOY</b> para habilitar cotizaciones y almacén.<br><small>(Órdenes en Pedido, Ventas/Compras y Accesorios siguen disponibles)</small><br><br><span style="color:#E63312; font-weight:bold;">Última vez que se subió: ${escapeHTML(window.fechaUltimoInventario)}</span>`,
             confirmButtonText: "Entendido",
             allowOutsideClick: false,
             allowEscapeKey: false
@@ -176,7 +190,13 @@ window.cambiarVista = async function (vista) {
     });
     seccion.style.display = "block";
 
-    if (vista === "inventario" && window.renderTablaInventario) window.renderTablaInventario();
+    if (vista === "ordenes") {
+        montarVistaOrdenesPedidos();
+    }
+    if (vista === "inventario") {
+        if (window.renderTablaInventario) window.renderTablaInventario();
+        if (window.renderTablaCatalogoSinStock) window.renderTablaCatalogoSinStock();
+    }
     if (vista === "sobrantes") {
         if (window.renderTablaSobrantes) window.renderTablaSobrantes();
         if (window.renderTablaObsoletos) window.renderTablaObsoletos();

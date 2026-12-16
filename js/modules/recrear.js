@@ -16,7 +16,12 @@ export async function recrearCotizacion(data) {
     // 3. Rellenar encabezado y tabla de refacciones sin race condition ni inyección HTML
     const modeloEl = document.getElementById("modelo");
     const tipoEl = document.getElementById("tipo-cotizacion");
-    if (modeloEl) modeloEl.value = data.modelo || "";
+    if (modeloEl) {
+        modeloEl.value = data.modelo || "";
+        if (window.sincronizarModeloActivoCotizador) {
+            window.sincronizarModeloActivoCotizador(modeloEl.value);
+        }
+    }
     if (tipoEl && data.tipoCotizacion) tipoEl.value = data.tipoCotizacion;
 
     const tbody = document.querySelector("#tabla-refacciones tbody");

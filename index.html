@@ -8,6 +8,8 @@
 
     <!-- ESTILO EDITORIAL UNIFICADO CON MAIN -->
     <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/ordenes.css">
+    <link rel="stylesheet" href="./css/lepa.css">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 
     <!-- LIBRERÍAS EXTERNAS (PDF, Alertas, Excel, Gráficos) -->
@@ -69,6 +71,14 @@
                 </button>
 
                 <div class="dock-divider"></div>
+
+                <button type="button" class="action menu-btn" id="btn-nav-ordenes" data-libre="true">
+                    <span class="action-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    </span>
+                    <span class="ord-dock-badge ord-oculto" id="badge-nav-ordenes">0</span>
+                    <span class="action-content" data-content="Control de Órdenes"></span>
+                </button>
 
                 <button type="button" class="action menu-btn" id="btn-nav-acme" data-libre="true">
                     <span class="action-icon">
@@ -264,6 +274,7 @@
     <script type="module" src="./js/modules/anaquel.js"></script>
     <script type="module" src="./js/modules/whatsapp.js"></script>
     <script type="module" src="./js/modules/inventario.js"></script>
+    <script type="module" src="./js/modules/catalogoCotizadas.js"></script>
     <script type="module" src="./js/modules/sobrantes.js"></script>
     <script type="module" src="./js/modules/obsoletos.js"></script>
     <script type="module" src="./js/modules/recrear.js"></script>
@@ -271,6 +282,8 @@
     <script type="module" src="./js/modules/cotizador.js"></script>
     <script type="module" src="./js/modules/acme.js"></script>
     <script type="module" src="./js/modules/accesorios.js"></script>
+    <script type="module" src="./js/modules/ordenesPedidos.js"></script>
+    <script type="module" src="./js/modules/lepa.js"></script>
     <script type="module" src="./js/main.js"></script>
 </body>
 

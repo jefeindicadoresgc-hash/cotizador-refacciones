@@ -20,7 +20,34 @@
             <span class="vin-counter" id="vin-counter">0/17</span>
         </div>
         <div class="input-group"><label>Fecha</label><input type="text" id="fecha" readonly></div>
-        <div class="input-group disabled-until-vin"><label>Modelo del Vehículo</label><input type="text" id="modelo" placeholder="Ej. CRETA" style="text-transform: uppercase;" disabled></div>
+        <div class="input-group disabled-until-vin">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                <label style="margin:0;">Modelo del Vehículo</label>
+                <span id="modelo-carpeta-pill" class="modelo-carpeta-pill" style="display:none;"></span>
+            </div>
+            <input type="text" id="modelo" list="lista-modelos-hyundai" placeholder="Ej. CRETA, HB20, I10, TUCSON..." style="text-transform: uppercase;" disabled>
+            <datalist id="lista-modelos-hyundai">
+                <option value="HB20"></option>
+                <option value="CRETA"></option>
+                <option value="I10"></option>
+                <option value="ELANTRA"></option>
+                <option value="TUCSON"></option>
+                <option value="SANTA FE"></option>
+                <option value="PALISADE"></option>
+                <option value="ACCENT"></option>
+                <option value="SONATA"></option>
+                <option value="VENUE"></option>
+                <option value="KONA"></option>
+                <option value="IONIQ"></option>
+                <option value="STARIA"></option>
+                <option value="H100"></option>
+                <option value="IX35"></option>
+                <option value="VELOSTER"></option>
+                <option value="ATOS"></option>
+                <option value="VERNA"></option>
+                <option value="ATTITUDE"></option>
+            </datalist>
+        </div>
         <div class="input-group disabled-until-vin"><label>WhatsApp Cliente (Opcional)</label><input type="text" id="telefono-cliente" maxlength="10" placeholder="10 Dígitos..." oninput="this.value = this.value.replace(/[^0-9]/g, '')" disabled></div>
         <div class="input-group disabled-until-vin">
             <label>Tipo de Cotización</label>

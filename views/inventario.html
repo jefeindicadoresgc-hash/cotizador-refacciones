@@ -13,27 +13,66 @@
     </div>
 
     <div style="margin-top:26px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 12px;">
-            <h3 style="margin: 0; font-size: 0.95rem; text-transform: uppercase;">Mapa de Inventario Físico</h3>
-            <div style="display:flex; gap:10px; align-items:center; flex:1; max-width:380px;">
-                <input type="text" id="filtro-inventario" class="admin-input" style="width:100%;" placeholder="🔍 Filtrar por No. Parte, descripción o ubicación..." oninput="window.filtrarTablaInventario()">
+        <div class="kpi-tabs" style="margin-bottom: 14px;">
+            <button type="button" class="kpi-tab active" id="tab-inv-fisico" onclick="window.cambiarTabInventario('fisico')">📦 Inventario Físico</button>
+            <button type="button" class="kpi-tab" id="tab-inv-catalogo" onclick="window.cambiarTabInventario('catalogo')">
+                ☁️ Catálogo Cotizadas sin Stock <span id="badge-count-catalogo-sin-stock" class="cat-badge-pill">0</span>
+            </button>
+        </div>
+
+        <div id="panel-inv-fisico">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 12px;">
+                <h3 style="margin: 0; font-size: 0.95rem; text-transform: uppercase;">Mapa de Inventario Físico</h3>
+                <div style="display:flex; gap:10px; align-items:center; flex:1; max-width:380px;">
+                    <input type="text" id="filtro-inventario" class="admin-input" style="width:100%;" placeholder="🔍 Filtrar por No. Parte, descripción o ubicación..." oninput="window.filtrarTablaInventario()">
+                </div>
+            </div>
+            <div class="table-container" style="max-height: 460px; overflow-y: auto; margin-top: 0;">
+                <table id="tabla-inventario-db">
+                    <thead style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>No. Parte</th>
+                            <th>Descripción</th>
+                            <th>Precio</th>
+                            <th style="text-align:center;">Disp.</th>
+                            <th style="text-align:center;">Ubicación Actual</th>
+                            <th style="text-align:center;">Últ. Conteo</th>
+                            <th style="width: 140px; text-align: center;">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
             </div>
         </div>
-        <div class="table-container" style="max-height: 460px; overflow-y: auto; margin-top: 0;">
-            <table id="tabla-inventario-db">
-                <thead style="position: sticky; top: 0; z-index: 1;">
-                    <tr>
-                        <th>No. Parte</th>
-                        <th>Descripción</th>
-                        <th>Precio</th>
-                        <th style="text-align:center;">Disp.</th>
-                        <th style="text-align:center;">Ubicación Actual</th>
-                        <th style="text-align:center;">Últ. Conteo</th>
-                        <th style="width: 140px; text-align: center;">Acción</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+
+        <div id="panel-inv-catalogo-sin-stock" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 12px;">
+                <div>
+                    <h3 style="margin: 0; font-size: 0.95rem; text-transform: uppercase;">Catálogo en Nube por Vehículo (Piezas sin Existencia)</h3>
+                    <p id="catalogo-sin-stock-meta-lbl" style="margin: 4px 0 0; font-size: 0.76rem; color: var(--texto-secundario); font-weight: 600;">Cargando metadatos...</p>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; flex:1; max-width:480px; justify-content:flex-end; flex-wrap:wrap;">
+                    <input type="text" id="filtro-catalogo-sin-stock" class="admin-input" style="flex:1; min-width:220px;" placeholder="🔍 Filtrar No. Parte, descripción o vehículo..." oninput="window.filtrarTablaCatalogoSinStock()">
+                    <button type="button" class="btn-pildora" id="btn-sync-catalogo-sin-stock" onclick="window.sincronizarCatalogoSinStockManual()" title="Sincroniza la carpeta seleccionada o las carpetas con novedades">🔄 Sincronizar</button>
+                </div>
+            </div>
+            <div id="catalogo-carpetas-chips" class="modelo-folders-bar"></div>
+            <div class="table-container" style="max-height: 460px; overflow-y: auto; margin-top: 0;">
+                <table id="tabla-catalogo-sin-stock">
+                    <thead style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Vehículo</th>
+                            <th>No. Parte</th>
+                            <th>Descripción</th>
+                            <th style="text-align:right;">Últ. Precio</th>
+                            <th style="text-align:center;">Estado Actual</th>
+                            <th style="text-align:center;">Últ. Cotización</th>
+                            <th style="width: 130px; text-align: center;">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </div>
     </div>
 </section>

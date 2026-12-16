@@ -1,0 +1,589 @@
+/* ============================================================================
+   ASISTENTE LEPA — REFACCIONES HYUNDAI COATZACOALCOS
+   Escenario animado, llamador discreto, globo de alertas y panel interactivo.
+   ============================================================================ */
+
+.lepa-oculto {
+    display: none !important;
+}
+
+.lepa-escenario {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    height: 112px;
+    pointer-events: none;
+    z-index: 940;
+    overflow: visible;
+}
+
+.lepa-actor {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 96px;
+    height: 106px;
+    will-change: transform;
+    pointer-events: none;
+}
+
+.lepa-actor.transicion-suave {
+    transition: transform 0.55s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+.lepa-personaje {
+    position: relative;
+    width: 96px;
+    height: 106px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    filter: drop-shadow(0 6px 10px rgba(38, 25, 33, 0.14));
+    transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.lepa-personaje:hover {
+    filter: drop-shadow(0 8px 14px rgba(38, 25, 33, 0.22));
+}
+
+.lepa-personaje.escondido {
+    pointer-events: none;
+}
+
+.lepa-personaje.mirando-izq .lepa-svg-caricatura {
+    transform: scaleX(-1);
+}
+
+/* Articulaciones y animaciones */
+.lepa-cuerpo-wrap { transform-origin: 60px 112px; animation: lepa-respirar 3.2s ease-in-out infinite; }
+.lepa-ojos-parpadeo { transform-origin: 60px 49px; animation: lepa-parpadeo 4.8s ease-in-out infinite; }
+.lepa-branquias-izq { transform-origin: 29px 48px; animation: lepa-branquia-izq 2.8s ease-in-out infinite; }
+.lepa-branquias-der { transform-origin: 91px 48px; animation: lepa-branquia-der 2.8s ease-in-out infinite; }
+.lepa-cola { transform-origin: 78px 92px; animation: lepa-cola-mover 2.2s ease-in-out infinite; }
+
+.lepa-pata-izq { transform-origin: 48px 104px; }
+.lepa-pata-der { transform-origin: 72px 104px; }
+.lepa-brazo-izq { transform-origin: 38px 80px; }
+.lepa-brazo-der { transform-origin: 82px 80px; }
+.lepa-cabeza { transform-origin: 60px 68px; }
+.lepa-sombra-piso { transform-origin: 60px 121px; }
+
+.lepa-personaje.caminando .lepa-cuerpo-wrap { animation: lepa-caminar-rebote 0.44s ease-in-out infinite; }
+.lepa-personaje.caminando .lepa-pata-izq { animation: lepa-paso-izq 0.44s ease-in-out infinite; }
+.lepa-personaje.caminando .lepa-pata-der { animation: lepa-paso-der 0.44s ease-in-out infinite; }
+.lepa-personaje.caminando .lepa-brazo-izq { animation: lepa-brazo-caminar-izq 0.44s ease-in-out infinite; }
+.lepa-personaje.caminando .lepa-brazo-der { animation: lepa-brazo-caminar-der 0.44s ease-in-out infinite; }
+.lepa-personaje.caminando .lepa-cola { animation: lepa-cola-mover 0.44s ease-in-out infinite; }
+.lepa-personaje.caminando .lepa-sombra-piso { animation: lepa-sombra-paso 0.44s ease-in-out infinite; }
+
+.lepa-personaje.saludando .lepa-brazo-der { animation: lepa-saludar-mano 0.46s ease-in-out infinite; }
+.lepa-personaje.saludando .lepa-cabeza { animation: lepa-cabeza-saludo 0.92s ease-in-out infinite; }
+.lepa-personaje.saludando .lepa-cola { animation: lepa-cola-mover 0.65s ease-in-out infinite; }
+
+.lepa-personaje.saltando .lepa-cuerpo-wrap { animation: lepa-brinco-alerta 0.68s ease-in-out infinite; }
+.lepa-personaje.saltando .lepa-brazo-izq { transform: rotate(38deg); }
+.lepa-personaje.saltando .lepa-brazo-der { transform: rotate(-125deg); }
+
+.lepa-exclamacion { transform-origin: 98px 18px; animation: lepa-pulso-excl 0.7s ease-in-out infinite; }
+
+@keyframes lepa-respirar { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, 0.975); } }
+@keyframes lepa-parpadeo { 0%, 91%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes lepa-branquia-izq { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(5deg); } }
+@keyframes lepa-branquia-der { 0%, 100% { transform: rotate(3deg); } 50% { transform: rotate(-5deg); } }
+@keyframes lepa-cola-mover { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
+@keyframes lepa-caminar-rebote { 0%, 100% { transform: translateY(0) rotate(-1.8deg); } 50% { transform: translateY(-5.5px) rotate(1.8deg); } }
+@keyframes lepa-paso-izq { 0%, 100% { transform: translateY(0) rotate(-18deg); } 50% { transform: translateY(-5px) rotate(18deg); } }
+@keyframes lepa-paso-der { 0%, 100% { transform: translateY(-5px) rotate(18deg); } 50% { transform: translateY(0) rotate(-18deg); } }
+@keyframes lepa-brazo-caminar-izq { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(18deg); } }
+@keyframes lepa-brazo-caminar-der { 0%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-16deg); } }
+@keyframes lepa-sombra-paso { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.84); } }
+@keyframes lepa-saludar-mano { 0%, 100% { transform: rotate(-118deg); } 50% { transform: rotate(-156deg); } }
+@keyframes lepa-cabeza-saludo { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes lepa-brinco-alerta { 0%, 100% { transform: translateY(0) scale(1.03, 0.96); } 45% { transform: translateY(-10px) scale(0.98, 1.03); } }
+@keyframes lepa-pulso-excl { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+
+/* Llamador discreto (orejitas asomadas cuando Lepa se esconde) */
+.lepa-llamador {
+    position: fixed;
+    left: 16px;
+    bottom: 6px;
+    z-index: 945;
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    transform: translateY(34px);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.35s cubic-bezier(0.22, 1.2, 0.36, 1), opacity 0.25s ease;
+    filter: drop-shadow(0 4px 8px rgba(38, 25, 33, 0.16));
+}
+
+.lepa-llamador.visible {
+    transform: translateY(4px);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.lepa-llamador.visible:hover {
+    transform: translateY(-3px);
+}
+
+.lepa-llamador.tiene-alerta {
+    animation: lepa-brinco-llamador 1.4s ease-in-out infinite;
+}
+
+@keyframes lepa-brinco-llamador {
+    0%, 100% { transform: translateY(4px); }
+    50% { transform: translateY(-4px); }
+}
+
+.lepa-badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--color-error);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(184, 50, 39, 0.35);
+}
+
+/* Globo de cómic sobre la cabeza de Lepa */
+.lepa-globo-comic {
+    --lepa-cola-x: 48px;
+    position: absolute;
+    bottom: 108px;
+    left: 0;
+    width: max-content;
+    max-width: min(345px, calc(100vw - 28px));
+    background: #ffffff;
+    border: 2px solid #3a2630;
+    border-radius: 16px;
+    padding: 10px 12px;
+    box-shadow: 0 10px 26px rgba(38, 25, 33, 0.16);
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    animation: lepa-pop-globo 0.24s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+.lepa-globo-comic::before {
+    content: "";
+    position: absolute;
+    bottom: -10px;
+    left: var(--lepa-cola-x);
+    transform: translateX(-50%);
+    border-width: 10px 8px 0 8px;
+    border-style: solid;
+    border-color: #3a2630 transparent transparent transparent;
+}
+
+.lepa-globo-comic::after {
+    content: "";
+    position: absolute;
+    bottom: -7px;
+    left: var(--lepa-cola-x);
+    transform: translateX(-50%);
+    border-width: 8px 6px 0 6px;
+    border-style: solid;
+    border-color: #ffffff transparent transparent transparent;
+}
+
+.lepa-globo-comic.urgente {
+    border-color: var(--color-error);
+    background: #fffafa;
+}
+.lepa-globo-comic.urgente::before { border-color: var(--color-error) transparent transparent transparent; }
+.lepa-globo-comic.urgente::after { border-color: #fffafa transparent transparent transparent; }
+
+@keyframes lepa-pop-globo {
+    0% { opacity: 0; transform: scale(0.86) translateY(8px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.lepa-globo-texto {
+    font-size: 0.79rem;
+    line-height: 1.38;
+    color: var(--texto-principal);
+}
+
+.lepa-globo-acciones {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.lepa-btn-chat-mini {
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-pagina);
+    color: var(--texto-principal);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lepa-btn-chat-mini:hover { background: var(--fondo-suave); }
+
+.lepa-btn-ir-mini {
+    border: 1px solid var(--texto-principal);
+    background: var(--texto-principal);
+    color: #ffffff;
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.lepa-btn-ir-mini:hover { opacity: 0.88; }
+
+.lepa-btn-leido {
+    flex-shrink: 0;
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-pagina);
+    color: var(--texto-principal);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.lepa-btn-leido:hover {
+    background: var(--texto-principal);
+    color: #ffffff;
+    border-color: var(--texto-principal);
+}
+
+/* Panel interactivo */
+.lepa-panel-interactivo {
+    position: fixed;
+    left: 16px;
+    bottom: 118px;
+    width: min(365px, calc(100vw - 32px));
+    max-height: 72vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-suave);
+    border-radius: 18px;
+    padding: 13px;
+    box-shadow: 0 16px 38px rgba(24, 24, 24, 0.18);
+    z-index: 960;
+}
+
+.lepa-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--borde-suave);
+}
+
+.lepa-head-identidad { display: flex; align-items: center; gap: 9px; }
+
+.lepa-head-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--fondo-pagina);
+    border: 1px solid var(--borde-suave);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.lepa-head-titulo { display: flex; align-items: center; gap: 6px; font-size: 0.92rem; }
+
+.lepa-ia-pill {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--texto-principal);
+    color: #ffffff;
+}
+
+.lepa-head-estado { font-size: 0.7rem; color: var(--texto-secundario); margin-top: 2px; }
+
+.lepa-btn-cerrar {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.95rem;
+    color: var(--texto-secundario);
+    padding: 4px 6px;
+    border-radius: 8px;
+}
+.lepa-btn-cerrar:hover { background: var(--fondo-suave); color: var(--texto-principal); }
+
+.lepa-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-top: 9px;
+    padding: 3px;
+    background: var(--fondo-pagina);
+    border: 1px solid var(--borde-suave);
+    border-radius: 999px;
+}
+
+.lepa-tab {
+    border: none;
+    background: transparent;
+    color: var(--texto-secundario);
+    border-radius: 999px;
+    padding: 5px 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.lepa-tab.activa { background: var(--texto-principal); color: #ffffff; }
+
+.lepa-tab-body { overflow-y: auto; flex: 1; min-height: 0; margin-top: 8px; }
+
+/* Chat IA */
+.lepa-chat-mensajes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 255px;
+    min-height: 150px;
+    overflow-y: auto;
+    padding: 6px 4px;
+}
+
+.lepa-msg { display: flex; align-items: flex-end; gap: 7px; }
+.lepa-msg-user { justify-content: flex-end; }
+
+.lepa-msg-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-pagina);
+}
+
+.lepa-msg-avatar-user {
+    background: var(--texto-principal);
+    color: #ffffff;
+    border-color: var(--texto-principal);
+    font-size: 0.65rem;
+    font-weight: 700;
+}
+
+.lepa-msg-globo {
+    max-width: 82%;
+    padding: 8px 10px;
+    border-radius: 13px;
+    font-size: 0.77rem;
+    line-height: 1.4;
+}
+
+.lepa-msg-ia .lepa-msg-globo {
+    background: var(--fondo-pagina);
+    border: 1px solid var(--borde-suave);
+    border-bottom-left-radius: 4px;
+    color: var(--texto-principal);
+}
+
+.lepa-msg-user .lepa-msg-globo {
+    background: var(--texto-principal);
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+}
+
+.lepa-msg-copiar {
+    margin-top: 6px;
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-tarjeta);
+    color: var(--texto-principal);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lepa-msg-copiar:hover { background: var(--texto-principal); color: #ffffff; }
+
+.lepa-chat-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+
+.lepa-chip {
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-pagina);
+    color: var(--texto-principal);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 0.69rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lepa-chip:hover { background: var(--texto-principal); color: #ffffff; border-color: var(--texto-principal); }
+
+.lepa-chat-form { display: flex; gap: 6px; margin-top: 8px; }
+
+.lepa-chat-input {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 11px !important;
+    border-radius: 999px !important;
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-pagina) !important;
+    color: var(--texto-principal);
+    font-size: 0.77rem !important;
+}
+
+.lepa-chat-send {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--texto-principal);
+    color: #ffffff;
+    font-size: 0.82rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.lepa-chat-send:hover { background: var(--color-ok); }
+
+/* Bloques Pulso, Trivia y Útiles */
+.lepa-subclima-chip {
+    font-size: 0.72rem;
+    color: var(--texto-secundario);
+    background: var(--fondo-pagina);
+    border: 1px solid var(--borde-suave);
+    border-radius: 10px;
+    padding: 6px 9px;
+    line-height: 1.35;
+}
+
+.lepa-bloque {
+    margin-top: 8px;
+    padding: 9px 10px;
+    background: var(--fondo-pagina);
+    border: 1px solid var(--borde-suave);
+    border-radius: 12px;
+}
+
+.lepa-label-mini {
+    font-size: 0.69rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--texto-secundario);
+    display: block;
+}
+
+.lepa-txt-err { color: var(--color-error); }
+.lepa-txt-ok { font-size: 0.78rem; color: var(--color-ok); font-weight: 600; }
+.lepa-lista-txt { font-size: 0.77rem; margin-top: 5px; line-height: 1.5; }
+
+.lepa-alerta-fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px dashed var(--borde-suave);
+}
+.lepa-alerta-fila:last-child { border-bottom: none; padding-bottom: 0; }
+
+.lepa-alerta-link {
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-tarjeta);
+    color: var(--texto-principal);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 0.69rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.lepa-alerta-link:hover { background: var(--texto-principal); color: #ffffff; border-color: var(--texto-principal); }
+
+.lepa-btn-full { width: 100%; margin-top: 8px; padding: 6px 10px; font-size: 0.75rem; }
+
+.lepa-trivia-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.lepa-racha-txt { font-size: 0.72rem; font-weight: 700; color: var(--color-ok); }
+.lepa-trivia-preg { font-size: 0.8rem; margin-bottom: 8px; line-height: 1.35; }
+.lepa-trivia-fb { font-size: 0.75rem; margin-top: 6px; color: var(--texto-secundario); }
+
+.lepa-stack-5 { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+
+.lepa-avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
+.lepa-avatar-opcion {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 4px;
+    border-radius: 10px;
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-tarjeta);
+    cursor: pointer;
+    color: var(--texto-secundario);
+    font-size: 0.65rem;
+    font-weight: 600;
+}
+.lepa-avatar-opcion:hover, .lepa-avatar-opcion.activo {
+    border-color: var(--texto-principal);
+    background: var(--fondo-suave);
+    color: var(--texto-principal);
+}
+
+.lepa-iva-fila { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.lepa-iva-input {
+    flex: 1;
+    padding: 6px 8px !important;
+    border-radius: 8px !important;
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-tarjeta) !important;
+    font-size: 0.8rem !important;
+    text-align: left !important;
+}
+.lepa-iva-total { font-size: 0.84rem; color: var(--color-ok); min-width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.lepa-op-btn {
+    text-align: left;
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-tarjeta);
+    color: var(--texto-principal);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+.lepa-op-btn:hover:not(:disabled) { background: var(--fondo-suave); }
+.lepa-op-btn.ok { background: #e4f2e8; border-color: var(--color-ok); color: var(--color-ok); font-weight: 600; }
+.lepa-op-btn.err { background: #fbeae8; border-color: var(--color-error); color: var(--color-error); }

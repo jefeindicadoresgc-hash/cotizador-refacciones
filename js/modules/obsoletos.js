@@ -77,6 +77,7 @@ window.procesarExcelObsoletos = async function (event) {
         window.alertaObsoletos7Dias = false;
 
         if (window.renderTablaObsoletos) window.renderTablaObsoletos();
+        if (window.evaluarAlertasLepa) window.evaluarAlertasLepa(false);
         Swal.fire("¡Éxito!", `Se registraron ${obsoletosArray.length} piezas como obsoletas (G3 y G4).`, "success");
     } catch (error) {
         console.error("Error procesando obsoletos:", error);

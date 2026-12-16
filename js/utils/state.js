@@ -8,6 +8,7 @@ export const AppState = {
     inventarioAlDia: false,
     fechaUltimoInventario: "Nunca",
     piezasInventario: [],
+    piezasCotizadasSinStock: [],
     ubicacionesAlmacen: {},
     piezasSobrantes: [],
     piezasObsoletas: [],

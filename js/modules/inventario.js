@@ -178,6 +178,8 @@ window.procesarExcelInventario = async function (event) {
 
         actualizarBannerInventario();
         if (window.renderTablaInventario) window.renderTablaInventario();
+        if (window.renderTablaCatalogoSinStock) window.renderTablaCatalogoSinStock();
+        if (window.evaluarAlertasLepa) window.evaluarAlertasLepa(false);
 
         Swal.fire("¡Éxito!", "Inventario actualizado de hoy.\nCandado Desbloqueado.", "success");
 

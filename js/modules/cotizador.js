@@ -1,12 +1,66 @@
 import { db } from "../config/firebase.js";
 import { collection, addDoc, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { escapeHTML, cleanPartNumber, getTodayDDMMYYYY } from "../utils/formatters.js";
+import {
+    normalizarModeloCarpeta,
+    asegurarModeloCargado,
+    obtenerInfoCarpetaModelo,
+    buscarEnCatalogoCotizadas,
+    registrarPiezasSinExistencia
+} from "./catalogoCotizadas.js";
 
 window.sistemaDesbloqueado = false;
 window.cotizacionGuardadaEnNube = false;
 
 let quickResults = [];
 let quickActiveIndex = -1;
+let modeloSyncTimer = null;
+
+function obtenerModeloActualInput() {
+    return (document.getElementById("modelo")?.value || "").trim();
+}
+
+function pintarPillCarpetaModelo(modeloRaw) {
+    const pill = document.getElementById("modelo-carpeta-pill");
+    if (!pill) return;
+    const raw = String(modeloRaw || "").trim();
+    if (!raw) {
+        pill.style.display = "none";
+        pill.textContent = "";
+        return;
+    }
+    const info = obtenerInfoCarpetaModelo(raw);
+    pill.style.display = "inline-flex";
+    pill.textContent = info.count > 0
+        ? `📁 ${info.label} (${info.count})`
+        : `📁 ${info.label}`;
+    pill.title = info.pendiente
+        ? `Cargando carpeta ${info.label} desde la nube...`
+        : `Carpeta activa para piezas sin stock: ${info.label}`;
+}
+
+async function sincronizarModeloActivoCotizador(modeloRaw) {
+    const raw = String(modeloRaw || "").trim();
+    pintarPillCarpetaModelo(raw);
+    if (!raw) return;
+
+    const res = await asegurarModeloCargado(raw);
+    pintarPillCarpetaModelo(raw);
+
+    // Si acaba de descargar piezas nuevas de este vehículo, re-verifica filas no encontradas sin precio
+    if (res && res.descargado) {
+        document.querySelectorAll("#tabla-refacciones tbody tr").forEach((tr) => {
+            const npInput = tr.querySelector(".num-parte");
+            const descInput = tr.querySelector(".descripcion");
+            const precioInput = tr.querySelector(".precio");
+            if (npInput && npInput.value.trim() && (!descInput?.value.trim() || !(parseFloat(precioInput?.value) > 0))) {
+                window.verificarPieza(npInput);
+            }
+        });
+        window.calcularTotales();
+    }
+}
+window.sincronizarModeloActivoCotizador = sincronizarModeloActivoCotizador;
 
 function buscarPiezaO1(cleanSerie) {
     if (window.inventarioMap && window.inventarioMap.size > 0) {
@@ -55,6 +109,7 @@ window.limpiarFormularioCotizacion = function () {
         histBadge.innerHTML = "";
     }
     if (modelo) modelo.value = "";
+    pintarPillCarpetaModelo("");
     if (tel) tel.value = "";
     if (tipo) tipo.selectedIndex = 0;
     if (quickInput) quickInput.value = "";
@@ -87,23 +142,52 @@ function cerrarQuickDropdown() {
 
 function buscarEnInventarioRapido(queryRaw) {
     const terms = String(queryRaw || "").trim().toUpperCase().split(/\s+/).filter(Boolean);
-    if (terms.length === 0 || !Array.isArray(window.piezasInventario)) return [];
+    if (terms.length === 0) return [];
+    const cleanTerms = terms.map(t => cleanPartNumber(t));
+
+    const modeloRaw = obtenerModeloActualInput();
+    const carpetaActiva = modeloRaw ? normalizarModeloCarpeta(modeloRaw) : "";
 
     const matches = [];
-    for (let i = 0; i < window.piezasInventario.length; i++) {
-        const p = window.piezasInventario[i];
-        const key = p.searchKey || `${p.serie || ""} ${p.descripcion || ""}`.toUpperCase();
-        let ok = true;
-        for (let t = 0; t < terms.length; t++) {
-            if (!key.includes(terms[t])) {
-                ok = false;
-                break;
+    const seen = new Set();
+
+    const evaluarLista = (lista, esCatalogoNube, esModeloActivo = false) => {
+        if (!lista) return;
+        for (const p of lista) {
+            const cleanS = p.cleanSerie || cleanPartNumber(p.serie);
+            if (cleanS && seen.has(cleanS)) continue;
+
+            const key = p.searchKey || `${p.serie || ""} ${p.descripcion || ""}`.toUpperCase();
+            let ok = true;
+            for (let t = 0; t < terms.length; t++) {
+                const matchRaw = key.includes(terms[t]);
+                const matchClean = cleanTerms[t] && cleanS && cleanS.includes(cleanTerms[t]);
+                if (!matchRaw && !matchClean) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok) {
+                if (cleanS) seen.add(cleanS);
+                matches.push(esCatalogoNube
+                    ? { ...p, disponible: 0, _fromCloudCatalog: true, _esModeloActivo: esModeloActivo }
+                    : p);
+                if (matches.length >= 12) break;
             }
         }
-        if (ok) {
-            matches.push(p);
-            if (matches.length >= 12) break;
-        }
+    };
+
+    // 1. Inventario físico primero
+    evaluarLista(window.piezasInventario, false, false);
+
+    // 2. Carpeta del vehículo actual (prioridad si ya eligió modelo)
+    if (matches.length < 12 && carpetaActiva && window.catalogoPorModeloMap?.has(carpetaActiva)) {
+        evaluarLista(window.catalogoPorModeloMap.get(carpetaActiva).values(), true, true);
+    }
+
+    // 3. Resto de carpetas de vehículos en caché local
+    if (matches.length < 12) {
+        evaluarLista(window.piezasCotizadasSinStock, true, false);
     }
     return matches;
 }
@@ -119,18 +203,22 @@ function renderQuickDropdown() {
     }
 
     dd.innerHTML = quickResults.map((p, idx) => {
-        const ubi = window.ubicacionesAlmacen?.[p.cleanSerie]?.ubicacionStr || "Sin ubic.";
-        const stockBadge = p.disponible > 0
-            ? `<span class="qs-stock-ok">${escapeHTML(p.disponible)} pz</span>`
-            : `<span class="qs-stock-zero">Agotado</span>`;
+        const ubiFisica = window.ubicacionesAlmacen?.[p.cleanSerie]?.ubicacionStr;
+        const carpetaLbl = p.modeloLabel || "GENERAL";
+        const ubi = ubiFisica || (p._fromCloudCatalog ? `Carpeta ${carpetaLbl}` : "Sin ubic.");
+        const stockBadge = p._fromCloudCatalog
+            ? `<span class="qs-stock-cloud${p._esModeloActivo ? " qs-stock-cloud-match" : ""}">🚗 ${escapeHTML(carpetaLbl)}${p.fecha ? ` · ${escapeHTML(p.fecha)}` : ""}</span>`
+            : p.disponible > 0
+                ? `<span class="qs-stock-ok">${escapeHTML(p.disponible)} pz</span>`
+                : `<span class="qs-stock-zero">Agotado</span>`;
         return `
             <div class="quick-search-item ${idx === quickActiveIndex ? "active" : ""}" data-qs-idx="${idx}">
                 <div style="min-width:0; flex:1;">
                     <div class="qs-title">
                         <strong>${escapeHTML(p.serie)}</strong>
-                        <span class="qs-ubi">📍 ${escapeHTML(ubi)}</span>
+                        <span class="qs-ubi">${p._fromCloudCatalog && !ubiFisica ? "📁" : "📍"} ${escapeHTML(ubi)}</span>
                     </div>
-                    <div class="qs-desc">${escapeHTML(p.descripcion)}</div>
+                    <div class="qs-desc">${escapeHTML(p.descripcion || "SIN DESCRIPCIÓN")}</div>
                 </div>
                 <div class="qs-right">
                     <div class="qs-price">$${Number(p.precio || 0).toFixed(2)}</div>
@@ -288,6 +376,16 @@ document.addEventListener("input", async (e) => {
         return;
     }
 
+    if (e.target.id === "modelo") {
+        const val = e.target.value;
+        pintarPillCarpetaModelo(val);
+        if (modeloSyncTimer) clearTimeout(modeloSyncTimer);
+        modeloSyncTimer = setTimeout(() => {
+            sincronizarModeloActivoCotizador(val);
+        }, 350);
+        return;
+    }
+
     if (e.target.id === "quick-search-pieza") {
         const val = e.target.value;
         if (val.trim().length < 2) {
@@ -376,6 +474,20 @@ document.addEventListener("keydown", (e) => {
 });
 
 document.addEventListener("click", async (e) => {
+    const btnAplicarCloud = e.target.closest(".btn-aplicar-precio-cloud");
+    if (btnAplicarCloud) {
+        const tr = btnAplicarCloud.closest("tr");
+        const precioCloud = parseFloat(btnAplicarCloud.dataset.precioCloud);
+        const precioInput = tr?.querySelector(".precio");
+        if (precioInput && Number.isFinite(precioCloud)) {
+            precioInput.value = precioCloud.toFixed(2);
+            window.calcularTotales();
+            tr.classList.add("row-flash");
+            setTimeout(() => tr.classList.remove("row-flash"), 700);
+        }
+        return;
+    }
+
     const qsItem = e.target.closest(".quick-search-item");
     if (qsItem) {
         const idx = parseInt(qsItem.dataset.qsIdx, 10);
@@ -458,6 +570,7 @@ window.verificarHistorialVIN = async function (vin) {
             const modInput = document.getElementById("modelo");
             if (ultimoModelo && modInput && !modInput.value.trim()) {
                 modInput.value = ultimoModelo;
+                sincronizarModeloActivoCotizador(ultimoModelo);
             }
             if (histBadge) {
                 const count = qs.size;
@@ -514,33 +627,67 @@ window.verificarPieza = function (inputElement, mantenerPrecio = false) {
     ubiInput.value = ubicacionFisica || "N/A";
 
     const inv = buscarPiezaO1(numLimpio);
+    const modeloActual = obtenerModeloActualInput();
+    const catCloud = buscarEnCatalogoCotizadas(numLimpio, modeloActual);
+
     if (inv) {
         encontrada = true;
-        descInput.value = inv.descripcion;
-        if (!mantenerPrecio && (cambioDePieza || precioInput.value === "" || parseFloat(precioInput.value) === 0)) {
-            precioInput.value = Number(inv.precio || 0).toFixed(2);
+        const descInvValida = inv.descripcion && inv.descripcion !== "SIN DESCRIPCIÓN";
+        if (!mantenerPrecio || !descInput.value.trim()) {
+            descInput.value = descInvValida ? inv.descripcion : (catCloud?.descripcion || inv.descripcion || "");
         }
 
         if (inv.disponible > 0) {
+            if (!mantenerPrecio && (cambioDePieza || precioInput.value === "" || parseFloat(precioInput.value) === 0)) {
+                precioInput.value = Number(inv.precio || 0).toFixed(2);
+            }
             tdDisp.innerHTML = `<input type="text" class="disp-pieza" value="${escapeHTML(inv.disponible)}" readonly style="text-align:center; background:#e6ffe6; color:#008A4B; font-weight:bold; width:100%; border:1px solid #008A4B; padding:4px;">`;
             alertasHTML += `<div style="color:#008A4B; font-size:11px; font-weight:bold;">✅ ALMACÉN: ${escapeHTML(inv.disponible)} pz</div>`;
         } else {
+            const precioInv = Number(inv.precio) || 0;
+            const precioCloud = Number(catCloud?.precio) || 0;
+            if (!mantenerPrecio && (cambioDePieza || precioInput.value === "" || parseFloat(precioInput.value) === 0)) {
+                precioInput.value = (precioInv > 0 ? precioInv : precioCloud).toFixed(2);
+            }
             tdDisp.innerHTML = `<select class="disp-pieza" style="text-align:center; background:#ffe6e6; color:#E63312; font-weight:bold; width:100%; border:1px solid #E63312; padding:4px;">
                 <option value="0">0</option><option value="BO">BO</option><option value="PDC">PDC</option>
             </select>`;
             alertasHTML += `<div style="color:#888; font-size:11px; font-weight:bold;">❌ Agotado (BO/PDC)</div>`;
+
+            if (catCloud && precioCloud > 0) {
+                const modTag = escapeHTML(catCloud.modeloLabel || "GENERAL");
+                if (precioInv <= 0) {
+                    alertasHTML += `<div class="alerta-cloud-hit">☁️ ${modTag} (${escapeHTML(catCloud.fecha || "previo")}): $${precioCloud.toFixed(2)}</div>`;
+                } else if (Math.abs(precioCloud - precioInv) >= 0.01) {
+                    alertasHTML += `<div class="alerta-cloud-ref">☁️ ${modTag} (${escapeHTML(catCloud.fecha || "previo")}): <b>$${precioCloud.toFixed(2)}</b> <button type="button" class="btn-aplicar-precio-cloud" data-precio-cloud="${precioCloud.toFixed(2)}">Usar</button></div>`;
+                }
+            }
         }
     }
 
     if (!encontrada) {
-        if (!mantenerPrecio && cambioDePieza) {
-            descInput.value = "";
-            precioInput.value = "";
+        if (catCloud) {
+            if (!mantenerPrecio && (cambioDePieza || !descInput.value.trim())) {
+                descInput.value = catCloud.descripcion || "";
+            }
+            if (!mantenerPrecio && (cambioDePieza || precioInput.value === "" || parseFloat(precioInput.value) === 0)) {
+                precioInput.value = Number(catCloud.precio || 0).toFixed(2);
+            }
+            tdDisp.innerHTML = `<select class="disp-pieza" style="text-align:center; background:#fbeae8; color:var(--color-error); font-weight:bold; width:100%; border:1px solid var(--color-error); padding:4px;">
+                <option value="PDC">PDC</option><option value="BO">BO</option>
+            </select>`;
+            alertasHTML += `<div class="alerta-cloud-hit">☁️ ${escapeHTML(catCloud.modeloLabel || "GENERAL")} (${escapeHTML(catCloud.fecha || "previa")}) · Últ. $${Number(catCloud.precio || 0).toFixed(2)}</div>`;
+        } else {
+            if (!mantenerPrecio && cambioDePieza) {
+                descInput.value = "";
+                precioInput.value = "";
+            }
+            tdDisp.innerHTML = `<select class="disp-pieza" style="text-align:center; background:#fbeae8; color:var(--color-error); font-weight:bold; width:100%; border:1px solid var(--color-error); padding:4px;">
+                <option value="PDC">PDC</option><option value="BO">BO</option>
+            </select>`;
+            const carpetaDestino = obtenerInfoCarpetaModelo(modeloActual).label;
+            alertasHTML += `<div style="color:var(--color-alerta); font-size:11px; font-weight:bold;">ℹ️ No registrada (se guardará en 📁 ${escapeHTML(carpetaDestino)}).</div>`;
         }
-        tdDisp.innerHTML = `<select class="disp-pieza" style="text-align:center; background:#fbeae8; color:var(--color-error); font-weight:bold; width:100%; border:1px solid var(--color-error); padding:4px;">
-            <option value="PDC">PDC</option><option value="BO">BO</option>
-        </select>`;
-        alertasHTML += `<div style="color:var(--color-alerta); font-size:11px; font-weight:bold;">ℹ️ Pieza no registrada.</div>`;
     }
 
     const sob = window.sobrantesMap?.get(numLimpio);
@@ -642,14 +789,37 @@ window.localizarPiezaCotizador = function (btn) {
 };
 
 window.abrirBuscadorPiezas = function (texto, trActual) {
-    if (!window.piezasInventario || window.piezasInventario.length === 0) return;
     const termino = texto.toUpperCase();
-    const resultados = window.piezasInventario
-        .filter(p => (p.searchKey || `${p.serie} ${p.descripcion}`.toUpperCase()).includes(termino))
-        .slice(0, 50);
+    const cleanTerm = cleanPartNumber(termino);
+    const modeloRaw = obtenerModeloActualInput();
+    const carpetaActiva = modeloRaw ? normalizarModeloCarpeta(modeloRaw) : "";
+    const resultados = [];
+    const seen = new Set();
+
+    const agregarCoincidencias = (lista, esCatalogoNube) => {
+        if (!lista) return;
+        for (const p of lista) {
+            const cleanS = p.cleanSerie || cleanPartNumber(p.serie);
+            if (cleanS && seen.has(cleanS)) continue;
+            const key = p.searchKey || `${p.serie} ${p.descripcion}`.toUpperCase();
+            if (key.includes(termino) || (cleanTerm && cleanS && cleanS.includes(cleanTerm))) {
+                if (cleanS) seen.add(cleanS);
+                resultados.push(esCatalogoNube ? { ...p, disponible: 0, _fromCloudCatalog: true } : p);
+                if (resultados.length >= 50) break;
+            }
+        }
+    };
+
+    agregarCoincidencias(window.piezasInventario, false);
+    if (resultados.length < 50 && carpetaActiva && window.catalogoPorModeloMap?.has(carpetaActiva)) {
+        agregarCoincidencias(window.catalogoPorModeloMap.get(carpetaActiva).values(), true);
+    }
+    if (resultados.length < 50) {
+        agregarCoincidencias(window.piezasCotizadasSinStock, true);
+    }
 
     if (resultados.length === 0) {
-        Swal.fire({ toast: true, position: "top-end", icon: "info", title: "Sin coincidencias en inventario", showConfirmButton: false, timer: 2000 });
+        Swal.fire({ toast: true, position: "top-end", icon: "info", title: "Sin coincidencias en inventario ni catálogo nube", showConfirmButton: false, timer: 2000 });
         return;
     }
 
@@ -658,11 +828,14 @@ window.abrirBuscadorPiezas = function (texto, trActual) {
     resultados.forEach(p => {
         const row = document.createElement("tr");
         row.style.cursor = "pointer";
+        const dispCell = p._fromCloudCatalog
+            ? `<td style="color:var(--color-info); font-weight:bold; font-size:11px;">🚗 ${escapeHTML(p.modeloLabel || "GENERAL")}${p.fecha ? `<br><small>${escapeHTML(p.fecha)}</small>` : ""}</td>`
+            : `<td style="color:${p.disponible > 0 ? "green" : "red"}; font-weight:bold;">${escapeHTML(p.disponible)}</td>`;
         row.innerHTML = `
             <td style="font-weight:bold;">${escapeHTML(p.serie)}</td>
-            <td>${escapeHTML(p.descripcion)}</td>
+            <td>${escapeHTML(p.descripcion || "SIN DESCRIPCIÓN")}</td>
             <td>$${Number(p.precio || 0).toFixed(2)}</td>
-            <td style="color:${p.disponible > 0 ? "green" : "red"}; font-weight:bold;">${escapeHTML(p.disponible)}</td>
+            ${dispCell}
         `;
         row.onclick = () => {
             const numInput = trActual.querySelector(".num-parte");
@@ -759,6 +932,8 @@ window.procesarCotizacion = async function (generarPDF = false) {
     const iva = parseFloat(document.getElementById("lbl-iva")?.dataset.raw) || 0;
     const total = parseFloat(document.getElementById("lbl-total")?.dataset.raw) || 0;
 
+    let resCatalogo = { guardadas: 0, escrituras: 0 };
+
     if (!window.modoPrueba) {
         Swal.fire({ title: "Guardando en la Nube...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         try {
@@ -776,6 +951,13 @@ window.procesarCotizacion = async function (generarPDF = false) {
             console.error("Error guardando cotización:", e);
             Swal.fire("Error", "No se pudo guardar en la nube.", "error");
             return false;
+        }
+
+        // Guardar/actualizar en lote las piezas sin existencia en la carpeta del modelo (no bloquea el PDF)
+        try {
+            resCatalogo = await registrarPiezasSinExistencia(refaccionesParaDB, fecha, modelo);
+        } catch (errCat) {
+            console.error("Error guardando piezas sin existencia en catálogo:", errCat);
         }
     }
 
@@ -870,6 +1052,10 @@ window.procesarCotizacion = async function (generarPDF = false) {
         docPdf.save(`${folio}_${vin}${window.modoPrueba ? "_PRUEBA" : ""}.pdf`);
     }
 
-    Swal.fire("¡Listo!", generarPDF ? "PDF generado." : "Cotización procesada.", "success");
+    const notaCatalogo = resCatalogo.guardadas > 0
+        ? `\n📁 ${resCatalogo.guardadas} ${resCatalogo.guardadas === 1 ? "pieza sin stock guardada" : "piezas sin stock guardadas"} en carpeta ${resCatalogo.modeloLabel || resCatalogo.modelo}.`
+        : "";
+
+    Swal.fire("¡Listo!", `${generarPDF ? "PDF generado." : "Cotización procesada."}${notaCatalogo}`, "success");
     return true;
 };

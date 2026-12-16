@@ -33,3 +33,20 @@ const corporativoConfig = {
 
 const appCorporativo = initializeApp(corporativoConfig, "CorporativoApp");
 export const dbCorporativo = getDatabase(appCorporativo);
+
+// =========================================================================
+// 3. BASE DE DATOS DE CONTROL DE ÓRDENES: REALTIME DB (tablero-servicio-hyundai)
+//    Usada por el módulo migrado de Órdenes en Pedido (Refacciones / YCD0).
+// =========================================================================
+const ordenesConfig = {
+    apiKey: "AIzaSyCNnyVRFkdclX8SFTbilAmC05cXy63Me64",
+    authDomain: "tablero-servicio-hyundai.firebaseapp.com",
+    databaseURL: "https://tablero-servicio-hyundai-default-rtdb.firebaseio.com",
+    projectId: "tablero-servicio-hyundai",
+    storageBucket: "tablero-servicio-hyundai.firebasestorage.app",
+    messagingSenderId: "455631253850",
+    appId: "1:455631253850:web:f9385b23ebb6c333a14363"
+};
+
+const appOrdenes = initializeApp(ordenesConfig, "AppOrdenesHyundai");
+export const dbOrdenes = getDatabase(appOrdenes);
