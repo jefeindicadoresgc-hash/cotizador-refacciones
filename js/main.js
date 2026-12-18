@@ -6,6 +6,7 @@ import { cargarSobrantesDesdeDB } from "./modules/sobrantes.js";
 import { cargarInventarioDesdeDB, actualizarBannerInventario } from "./modules/inventario.js";
 import { cargarCatalogoCotizadasDesdeDB } from "./modules/catalogoCotizadas.js";
 import { cargarObsoletosDesdeDB } from "./modules/obsoletos.js";
+import { cargarEstadisticoDesdeDB, actualizarBannerEstadistico } from "./modules/pedido.js";
 import { recrearCotizacion } from "./modules/recrear.js";
 import { inicializarMonitorOrdenesPedidos, montarVistaOrdenesPedidos } from "./modules/ordenesPedidos.js";
 import { iniciarLepaRefacciones, evaluarAlertasLepa } from "./modules/lepa.js";
@@ -90,7 +91,8 @@ window.onload = async () => {
         cargarSobrantesDesdeDB(),
         cargarInventarioDesdeDB(),
         cargarCatalogoCotizadasDesdeDB(),
-        cargarObsoletosDesdeDB()
+        cargarObsoletosDesdeDB(),
+        cargarEstadisticoDesdeDB()
     ]);
 
     // Monitor ligero en tiempo real de Control de Órdenes (badge + Lepa)
@@ -174,6 +176,7 @@ window.cambiarVista = async function (vista) {
                 if (window.generarFolioYFecha) window.generarFolioYFecha();
                 if (window.agregarFila) window.agregarFila();
             }
+            if (vista === "pedido") actualizarBannerEstadistico();
             if (vista === "acme" && window.inicializarAcme) window.inicializarAcme();
             if (vista === "accesorios" && window.inicializarAccesorios) await window.inicializarAccesorios();
 
@@ -200,6 +203,9 @@ window.cambiarVista = async function (vista) {
     if (vista === "sobrantes") {
         if (window.renderTablaSobrantes) window.renderTablaSobrantes();
         if (window.renderTablaObsoletos) window.renderTablaObsoletos();
+    }
+    if (vista === "pedido") {
+        actualizarBannerEstadistico();
     }
     if (vista === "buscador" && document.getElementById("vin-search") && document.getElementById("vin-search").value.trim() === "") {
         window.cargarUltimasCotizaciones();

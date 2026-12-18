@@ -8,6 +8,7 @@ import {
     buscarEnCatalogoCotizadas,
     registrarPiezasSinExistencia
 } from "./catalogoCotizadas.js";
+import { obtenerEvaluacionStockPromedio } from "./pedido.js";
 
 window.sistemaDesbloqueado = false;
 window.cotizacionGuardadaEnNube = false;
@@ -211,6 +212,10 @@ function renderQuickDropdown() {
             : p.disponible > 0
                 ? `<span class="qs-stock-ok">${escapeHTML(p.disponible)} pz</span>`
                 : `<span class="qs-stock-zero">Agotado</span>`;
+        const evalQs = obtenerEvaluacionStockPromedio(p.cleanSerie, p._fromCloudCatalog ? 0 : p.disponible, 1);
+        const pedirBadge = evalQs?.requierePedir
+            ? ` <span class="qs-stock-low" title="Prom. 6M: ${evalQs.avg.toFixed(1)}/mes · Meta: ${evalQs.umbral} · Sugerido pedir: ${evalQs.sugeridoPedir} pz">📦 Pedir</span>`
+            : "";
         return `
             <div class="quick-search-item ${idx === quickActiveIndex ? "active" : ""}" data-qs-idx="${idx}">
                 <div style="min-width:0; flex:1;">
@@ -222,7 +227,7 @@ function renderQuickDropdown() {
                 </div>
                 <div class="qs-right">
                     <div class="qs-price">$${Number(p.precio || 0).toFixed(2)}</div>
-                    ${stockBadge}
+                    ${stockBadge}${pedirBadge}
                 </div>
             </div>
         `;
@@ -246,6 +251,7 @@ window.insertarPiezaRapida = function (serie, cantidad = 1) {
             const cantInput = fila.querySelector(".canti");
             const nuevaCant = (parseFloat(cantInput.value) || 0) + cantidad;
             cantInput.value = nuevaCant;
+            window.verificarPieza(npInput, true);
             window.calcularTotales();
             fila.classList.add("row-flash");
             setTimeout(() => fila.classList.remove("row-flash"), 700);
@@ -629,6 +635,8 @@ window.verificarPieza = function (inputElement, mantenerPrecio = false) {
     const inv = buscarPiezaO1(numLimpio);
     const modeloActual = obtenerModeloActualInput();
     const catCloud = buscarEnCatalogoCotizadas(numLimpio, modeloActual);
+    const cantCotizada = Math.max(1, parseFloat(tr.querySelector(".canti")?.value) || 1);
+    const evalStock = obtenerEvaluacionStockPromedio(numLimpio, inv ? (Number(inv.disponible) || 0) : 0, cantCotizada);
 
     if (inv) {
         encontrada = true;
@@ -641,8 +649,11 @@ window.verificarPieza = function (inputElement, mantenerPrecio = false) {
             if (!mantenerPrecio && (cambioDePieza || precioInput.value === "" || parseFloat(precioInput.value) === 0)) {
                 precioInput.value = Number(inv.precio || 0).toFixed(2);
             }
-            tdDisp.innerHTML = `<input type="text" class="disp-pieza" value="${escapeHTML(inv.disponible)}" readonly style="text-align:center; background:#e6ffe6; color:#008A4B; font-weight:bold; width:100%; border:1px solid #008A4B; padding:4px;">`;
-            alertasHTML += `<div style="color:#008A4B; font-size:11px; font-weight:bold;">✅ ALMACÉN: ${escapeHTML(inv.disponible)} pz</div>`;
+            const estiloDisp = evalStock?.requierePedir
+                ? "text-align:center; background:#fff7ed; color:#b45309; font-weight:bold; width:100%; border:1px solid #d97706; padding:4px;"
+                : "text-align:center; background:#e6ffe6; color:#008A4B; font-weight:bold; width:100%; border:1px solid #008A4B; padding:4px;";
+            tdDisp.innerHTML = `<input type="text" class="disp-pieza" value="${escapeHTML(inv.disponible)}" readonly style="${estiloDisp}">`;
+            alertasHTML += `<div style="color:${evalStock?.requierePedir ? "#b45309" : "#008A4B"}; font-size:11px; font-weight:bold;">${evalStock?.requierePedir ? "⚠️" : "✅"} ALMACÉN: ${escapeHTML(inv.disponible)} pz</div>`;
         } else {
             const precioInv = Number(inv.precio) || 0;
             const precioCloud = Number(catCloud?.precio) || 0;
@@ -690,6 +701,15 @@ window.verificarPieza = function (inputElement, mantenerPrecio = false) {
         }
     }
 
+    if (evalStock && evalStock.requierePedir) {
+        const promFmt = evalStock.avg.toFixed(1).replace(/\.0$/, "");
+        if (evalStock.debajoAhora) {
+            alertasHTML += `<div class="alerta-stock-bajo urgente">📦 <b>Pedir pieza</b> · Exist: ${escapeHTML(evalStock.exist)} · Prom. 6M: ${escapeHTML(promFmt)}/mes · Meta: ${escapeHTML(evalStock.umbral)} · <b>Sugerido: ${escapeHTML(evalStock.sugeridoPedir)} pz</b></div>`;
+        } else {
+            alertasHTML += `<div class="alerta-stock-bajo aviso">📦 <b>Pedir al surtir</b> · Quedarían ${escapeHTML(evalStock.restante)} pz (Prom. 6M: ${escapeHTML(promFmt)}/mes · Meta: ${escapeHTML(evalStock.umbral)}) · <b>Sugerido: ${escapeHTML(evalStock.sugeridoPedir)} pz</b></div>`;
+        }
+    }
+
     const sob = window.sobrantesMap?.get(numLimpio);
     if (sob) {
         alertasHTML += `<div style="color:var(--color-error); font-size:10px; font-weight:800;">🚨 SOBRANTE (${escapeHTML(sob.cantidad)} pz)</div>`;
@@ -709,6 +729,7 @@ function actualizarResumenPartidas() {
     let total = 0;
     let enStock = 0;
     let agotadas = 0;
+    let porPedir = 0;
 
     document.querySelectorAll("#tabla-refacciones tbody tr").forEach((tr) => {
         const np = (tr.querySelector(".num-parte")?.value || "").trim();
@@ -718,11 +739,16 @@ function actualizarResumenPartidas() {
         const dispVal = parseInt(tr.querySelector(".disp-pieza")?.value, 10);
         if (!Number.isNaN(dispVal) && dispVal > 0) enStock++;
         else agotadas++;
+        if (tr.querySelector(".alerta-stock-bajo")) porPedir++;
     });
+
+    const extraPedir = porPedir > 0
+        ? ` · <span style="color:#c2410c; font-weight:700;">📦 ${porPedir} bajo promedio</span>`
+        : "";
 
     el.innerHTML = total === 0
         ? "0 partidas"
-        : `<b>${total}</b> ${total === 1 ? "partida" : "partidas"} · <span style="color:var(--success);">${enStock} en stock</span> · <span style="color:var(--danger);">${agotadas} BO/PDC</span>`;
+        : `<b>${total}</b> ${total === 1 ? "partida" : "partidas"} · <span style="color:var(--success);">${enStock} en stock</span> · <span style="color:var(--danger);">${agotadas} BO/PDC</span>${extraPedir}`;
 }
 
 window.agregarFila = function (enfocarNuevo = false) {
@@ -731,7 +757,7 @@ window.agregarFila = function (enfocarNuevo = false) {
     const disabledAttr = window.sistemaDesbloqueado ? "" : "disabled";
     const tr = document.createElement("tr");
     tr.innerHTML = `
-        <td style="vertical-align: top;"><input type="number" class="canti" value="1" min="1" ${disabledAttr} oninput="window.calcularTotales()"></td>
+        <td style="vertical-align: top;"><input type="number" class="canti" value="1" min="1" ${disabledAttr} oninput="window.actualizarCantidadCotizacion(this)"></td>
         <td style="vertical-align: top;"><input type="text" class="num-parte" placeholder="NÚMERO" ${disabledAttr} oninput="this.value = this.value.toUpperCase(); window.verificarPieza(this); window.calcularTotales();"></td>
         <td style="vertical-align: top;"><input type="text" class="descripcion" placeholder="ESCRIBE Y 'TAB' PARA BUSCAR..." ${disabledAttr} style="text-transform: uppercase;"></td>
         <td style="vertical-align: top;"><input type="text" class="ubi-pieza" readonly placeholder="-" style="text-align:center; background:#f9f9f9; font-weight:bold; border:none; width:100%;"></td>
@@ -755,6 +781,15 @@ window.agregarFila = function (enfocarNuevo = false) {
     if (enfocarNuevo && window.sistemaDesbloqueado) {
         tr.querySelector(".num-parte")?.focus();
     }
+};
+
+window.actualizarCantidadCotizacion = function (cantiInput) {
+    const tr = cantiInput?.closest("tr");
+    const npInput = tr?.querySelector(".num-parte");
+    if (npInput && npInput.value.trim()) {
+        window.verificarPieza(npInput, true);
+    }
+    window.calcularTotales();
 };
 
 window.eliminarFilaCotizacion = function (btn) {

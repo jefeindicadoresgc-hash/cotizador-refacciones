@@ -1,6 +1,124 @@
-import { escapeHTML, sanitizeExcelCell, getTodayDDMMYYYY, readExcelAsMatrix } from "../utils/formatters.js";
+import { db } from "../config/firebase.js";
+import { doc, setDoc, getDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { escapeHTML, sanitizeExcelCell, cleanPartNumber, getTodayDDMMYYYY, readExcelAsMatrix } from "../utils/formatters.js";
 
 window.pedidosGenerados = [];
+window.estadisticoMap = new Map();
+window.fechaUltimoEstadistico = "Nunca";
+
+export function actualizarBannerEstadistico() {
+    const el = document.getElementById("estado-estadistico-nube");
+    if (!el) return;
+    const total = window.estadisticoMap?.size || 0;
+    if (total > 0) {
+        el.innerHTML = `☁️ Promedio 6M activo en cotizador: <strong>${total.toLocaleString("es-MX")}</strong> partes · Última carga: <strong>${escapeHTML(window.fechaUltimoEstadistico)}</strong>`;
+        el.style.color = "var(--color-ok)";
+    } else {
+        el.innerHTML = `ℹ️ Aún no hay promedios de 6 meses guardados en la nube. Sube <code>rptestadistico.xls</code> para activar alertas de stock bajo al cotizar.`;
+        el.style.color = "var(--texto-secundario)";
+    }
+}
+window.actualizarBannerEstadistico = actualizarBannerEstadistico;
+
+export async function cargarEstadisticoDesdeDB() {
+    try {
+        const metaDoc = await getDoc(doc(db, "configuracion", "estadistico_meta"));
+        const mapa = new Map();
+        if (metaDoc.exists()) {
+            const meta = metaDoc.data();
+            const numPartes = Number(meta.partes) || 0;
+            window.fechaUltimoEstadistico = meta.fechaActualizacion || "Nunca";
+
+            const promesas = [];
+            for (let i = 0; i < numPartes; i++) {
+                promesas.push(getDoc(doc(db, "configuracion", `estadistico_parte_${i}`)));
+            }
+            const snaps = await Promise.all(promesas);
+            snaps.forEach((snap) => {
+                const raw = snap.exists() ? snap.data().mapa : null;
+                if (!raw || typeof raw !== "object") return;
+                for (const [k, v] of Object.entries(raw)) {
+                    if (!v || typeof v !== "object") continue;
+                    mapa.set(k, {
+                        avg: Number(v.a) || 0,
+                        hits: Number(v.h) || 0,
+                        target: Number(v.t) || 0
+                    });
+                }
+            });
+        }
+        window.estadisticoMap = mapa;
+        actualizarBannerEstadistico();
+    } catch (err) {
+        console.error("Error cargando estadístico de 6 meses:", err);
+    }
+}
+
+export function obtenerEvaluacionStockPromedio(cleanSerie, existenciaActual, cantidadCotizada = 1) {
+    if (!cleanSerie || !window.estadisticoMap || window.estadisticoMap.size === 0) return null;
+    const est = window.estadisticoMap.get(cleanSerie);
+    if (!est) return null;
+
+    const avg = Number(est.avg) || 0;
+    const hits = Number(est.hits) || 0;
+    const target = Number(est.target) || 0;
+    const umbral = target > 0 ? target : (avg >= 1 ? Math.ceil(avg) : 0);
+    if (umbral <= 0) return null;
+
+    const exist = Math.max(0, Number(existenciaActual) || 0);
+    const cant = Math.max(1, Number(cantidadCotizada) || 1);
+    const restante = Math.max(0, exist - cant);
+    const debajoAhora = exist < umbral;
+    const debajoAlSurtir = !debajoAhora && restante < umbral;
+    const sugeridoPedir = Math.max(0, umbral - restante);
+
+    return {
+        avg,
+        hits,
+        target,
+        umbral,
+        exist,
+        cant,
+        restante,
+        debajoAhora,
+        debajoAlSurtir,
+        sugeridoPedir,
+        requierePedir: debajoAhora || debajoAlSurtir
+    };
+}
+window.obtenerEvaluacionStockPromedio = obtenerEvaluacionStockPromedio;
+
+async function guardarEstadisticoEnNube(entries) {
+    if (window.modoPrueba) return;
+    let partesAnteriores = 0;
+    try {
+        const prevMeta = await getDoc(doc(db, "configuracion", "estadistico_meta"));
+        if (prevMeta.exists()) partesAnteriores = Number(prevMeta.data().partes) || 0;
+    } catch (_) { /* no bloqueante */ }
+
+    const chunkSize = 3500;
+    const numChunks = Math.ceil(entries.length / chunkSize);
+    const fechaHoy = getTodayDDMMYYYY();
+
+    await setDoc(doc(db, "configuracion", "estadistico_meta"), {
+        fechaActualizacion: fechaHoy,
+        totalPiezas: entries.length,
+        partes: numChunks
+    });
+
+    for (let i = 0; i < numChunks; i++) {
+        const slice = entries.slice(i * chunkSize, (i + 1) * chunkSize);
+        const mapaChunk = {};
+        for (const [k, v] of slice) mapaChunk[k] = v;
+        await setDoc(doc(db, "configuracion", `estadistico_parte_${i}`), { mapa: mapaChunk });
+    }
+
+    for (let i = numChunks; i < partesAnteriores; i++) {
+        await deleteDoc(doc(db, "configuracion", `estadistico_parte_${i}`)).catch(() => {});
+    }
+
+    window.fechaUltimoEstadistico = fechaHoy;
+}
 
 window.procesarReporteEstadistico = async function (event) {
     const file = event.target.files[0];
@@ -26,6 +144,8 @@ window.procesarReporteEstadistico = async function (event) {
         }
 
         const pedidos = [];
+        const nuevoMapa = new Map();
+        const entriesNube = [];
 
         for (let r = 1; r < rows.length; r++) {
             const row = rows[r];
@@ -60,6 +180,13 @@ window.procesarReporteEstadistico = async function (event) {
                 target = Math.ceil(avg * 1.0);
             }
 
+            const cleanS = cleanPartNumber(numParte);
+            if (cleanS && totalVentas > 0 && !nuevoMapa.has(cleanS)) {
+                const avgFix = Number(avg.toFixed(2));
+                nuevoMapa.set(cleanS, { avg: avgFix, hits: freq, target });
+                entriesNube.push([cleanS, { a: avgFix, h: freq, t: target }]);
+            }
+
             const toOrder = target - disponible;
 
             if (toOrder > 0) {
@@ -78,8 +205,17 @@ window.procesarReporteEstadistico = async function (event) {
         }
 
         window.pedidosGenerados = pedidos;
+        window.estadisticoMap = nuevoMapa;
+        if (entriesNube.length > 0) {
+            await guardarEstadisticoEnNube(entriesNube);
+        }
+        actualizarBannerEstadistico();
         renderTablaPedidos();
-        Swal.fire("Completado", `Análisis terminado.\nSe sugiere pedir ${pedidos.length} números de parte distintos.`, "success");
+        Swal.fire(
+            "Completado",
+            `Análisis terminado.\nSe sugiere pedir ${pedidos.length} números de parte distintos.\n☁️ ${entriesNube.length.toLocaleString("es-MX")} promedios de 6 meses guardados para alertas en el cotizador.`,
+            "success"
+        );
     } catch (error) {
         console.error("Error procesando reporte estadístico:", error);
         Swal.fire("Error", "Fallo al leer el reporte estadístico.", "error");

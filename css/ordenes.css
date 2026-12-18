@@ -474,6 +474,7 @@
     white-space: nowrap;
 }
 .ord-est-pill.pedido { background: #fff3d6; color: #9a6309; border: 1px solid #f0cf85; }
+.ord-est-pill.incompleto { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
 .ord-est-pill.llego { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
 .ord-est-pill.citada { background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; }
 .ord-est-pill.unidad-llego { background: #e8f5ee; color: var(--color-ok); border: 1px solid #b7e1c9; }
@@ -547,6 +548,12 @@
     border: 1px solid #f59e0b;
 }
 
+.ord-subtab.has-warn:not(.activo) .ord-subtab-count {
+    background: #ffedd5;
+    color: #c2410c;
+    border: 1px solid #fb923c;
+}
+
 .ord-subtab.has-bo:not(.activo) .ord-subtab-count {
     background: #f2e8ff;
     color: #6d28d9;
@@ -559,6 +566,36 @@
 }
 .ord-btn-cargar-garantia:hover {
     opacity: 0.9;
+}
+
+.ord-btn-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    width: 100%;
+}
+
+.ord-btn-incompleto {
+    background: #fff7ed !important;
+    color: #c2410c !important;
+    border: 1px solid #fdba74 !important;
+}
+.ord-btn-incompleto:hover {
+    background: #ffedd5 !important;
+    border-color: #fb923c !important;
+}
+
+.ord-faltante-note {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #9a3412;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: 8px;
+    padding: 4px 8px;
+    line-height: 1.3;
+    max-width: 210px;
 }
 
 .ord-btn-mini {

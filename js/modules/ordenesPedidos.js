@@ -17,12 +17,13 @@ import { escapeHTML, sanitizeExcelCell } from "../utils/formatters.js";
 // =========================================================================
 // MÓDULO DE CONTROL DE ÓRDENES — REFACCIONES (YCD0)
 // Conectado en tiempo real a `tablero-servicio-hyundai` (dbOrdenes).
-// Estructura en 3 secciones independientes:
-//   1. En Pedido        -> estatus_pieza === "En Pedido"
-//   2. Back Order (BO)  -> Seguimiento === "BO" (todas las secciones)
-//   3. Pendiente Cargar -> Garantías (G) cuya pieza llegó y tienen
-//                          carga_garantia === "Pendiente de Cargar"
-//                          (proceso paralelo independiente de Citas)
+// Estructura en 4 secciones independientes:
+//   1. En Pedido              -> estatus_pieza === "En Pedido"
+//   2. Incompletos (Siniestros) -> letra === "A" y estatus_pieza === "Llegó Incompleto"
+//   3. Back Order (BO)        -> Seguimiento === "BO" (todas las secciones)
+//   4. Pendiente Cargar       -> Garantías (G) cuya pieza llegó y tienen
+//                                carga_garantia === "Pendiente de Cargar"
+//                                (proceso paralelo independiente de Citas)
 // =========================================================================
 
 const CLAVE_USUARIO = "YCD0";
@@ -42,6 +43,7 @@ const TODAS_LAS_SECCIONES = ["A", "S", "N", "V", "G", "I"];
 
 export const ESTATUS_PIEZA = {
     EN_PEDIDO: "En Pedido",
+    PIEZA_INCOMPLETA: "Llegó Incompleto",
     PIEZA_LLEGO: "Pieza Llegó",
     CITADA: "Citada",
     UNIDAD_LLEGO: "Unidad Llegó",
@@ -53,7 +55,7 @@ export const ESTADO_CARGA_GARANTIA = {
     CARGADA: "Cargada"
 };
 
-const TABS_VALIDOS = new Set(["pedido", "bo", "garantias"]);
+const TABS_VALIDOS = new Set(["pedido", "incompletos", "bo", "garantias"]);
 
 const SVG_FILTRO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="12" height="12" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`;
 
@@ -75,12 +77,12 @@ let excelFechaCargada = "";
 let dbNotas = {};
 let notasInicialesListas = false;
 
-let tabActivo = "pedido"; // "pedido" | "bo" | "garantias"
+let tabActivo = "pedido"; // "pedido" | "incompletos" | "bo" | "garantias"
 let datosGlobales = null;
 let indiceOrdenesVisibles = new Map();
 let avisosColapsados = true;
 let avisosSuscritos = false;
-const aperturaPorTab = { pedido: false, bo: false, garantias: false };
+const aperturaPorTab = { pedido: false, incompletos: false, bo: false, garantias: false };
 
 const ordenPorSeccion = {};
 let ordenGlobal = { campo: "dias", dir: "desc" };
@@ -88,15 +90,18 @@ const filtrosRapidos = { busqueda: "", asesor: "", semaforo: "todos" };
 let filtrosSeguimientoPorSeccion = {};
 const seccionesAbiertasPorTab = {
     pedido: new Set(),
+    incompletos: new Set(),
     bo: new Set(),
     garantias: new Set()
 };
 
 let resumenConteosGlobal = {
     enPedido: 0,
+    siniestrosIncompletos: 0,
     backOrder: 0,
     pendienteCargar: 0,
     topEnPedido: [],
+    topSiniestrosIncompletos: [],
     topBackOrder: [],
     topPendienteCargar: [],
     fechaExcel: ""
@@ -214,6 +219,7 @@ function extraerVinFila(fila) {
 
 function claseBadgeEstatus(est) {
     if (est === ESTATUS_PIEZA.EN_PEDIDO) return "pedido";
+    if (est === ESTATUS_PIEZA.PIEZA_INCOMPLETA) return "incompleto";
     if (est === ESTATUS_PIEZA.PIEZA_LLEGO) return "llego";
     if (est === ESTATUS_PIEZA.CITADA) return "citada";
     if (est === ESTATUS_PIEZA.UNIDAD_LLEGO) return "unidad-llego";
@@ -258,6 +264,9 @@ function leerDatosNota(orden) {
         fecha_pedido: n?.fecha_pedido || "",
         fecha_llegada_pieza: n?.fecha_llegada_pieza || "",
         confirmado_por: n?.confirmado_por || "",
+        fecha_incompleto: n?.fecha_incompleto || "",
+        incompleto_por: n?.incompleto_por || "",
+        detalle_incompleto: n?.detalle_incompleto || "",
         fecha_cita: n?.fecha_cita || "",
         llegada_verificada_fecha: n?.llegada_verificada_fecha || "",
         carga_garantia: n?.carga_garantia || "",
@@ -270,6 +279,9 @@ function leerDatosNota(orden) {
 function perteneceATab(tab, letra, notas) {
     if (tab === "pedido") {
         return notas.estatus_pieza === ESTATUS_PIEZA.EN_PEDIDO;
+    }
+    if (tab === "incompletos") {
+        return letra === "A" && notas.estatus_pieza === ESTATUS_PIEZA.PIEZA_INCOMPLETA;
     }
     if (tab === "bo") {
         return esSeguimientoBO(notas.comentario);
@@ -358,6 +370,7 @@ export function obtenerResumenOrdenesRefacciones() {
 
 function recalcularConteosGlobales() {
     const pedidos = [];
+    const incompletos = [];
     const bos = [];
     const garantias = [];
 
@@ -375,38 +388,47 @@ function recalcularConteosGlobales() {
             const itemCorto = { orden, letra, cliente, dias };
 
             if (perteneceATab("pedido", letra, notas)) pedidos.push(itemCorto);
+            if (perteneceATab("incompletos", letra, notas)) incompletos.push(itemCorto);
             if (perteneceATab("bo", letra, notas)) bos.push(itemCorto);
             if (perteneceATab("garantias", letra, notas)) garantias.push(itemCorto);
         }
     }
 
     pedidos.sort((a, b) => b.dias - a.dias);
+    incompletos.sort((a, b) => b.dias - a.dias);
     bos.sort((a, b) => b.dias - a.dias);
     garantias.sort((a, b) => b.dias - a.dias);
 
     resumenConteosGlobal = {
         enPedido: pedidos.length,
+        siniestrosIncompletos: incompletos.length,
         backOrder: bos.length,
         pendienteCargar: garantias.length,
         topEnPedido: pedidos.slice(0, 5),
+        topSiniestrosIncompletos: incompletos.slice(0, 5),
         topBackOrder: bos.slice(0, 5),
         topPendienteCargar: garantias.slice(0, 5),
         fechaExcel: excelFechaCargada || ""
     };
 
-    // Badge en el menú lateral: suma de acciones pendientes (En Pedido + Garantías Pendiente de Cargar)
+    // Badge en el menú lateral: suma de acciones pendientes (En Pedido + Siniestros Incompletos + Garantías Pendiente de Cargar)
     const badge = document.getElementById("badge-nav-ordenes");
     if (badge) {
-        const totalAccionable = pedidos.length + garantias.length;
+        const totalAccionable = pedidos.length + incompletos.length + garantias.length;
         badge.textContent = totalAccionable > 99 ? "99+" : String(totalAccionable);
         badge.classList.toggle("ord-oculto", totalAccionable <= 0);
     }
 
-    // Contadores de las 3 sub-pestañas si la vista está montada
+    // Contadores de las 4 sub-pestañas si la vista está montada
     const cPed = q("#ord-tab-count-pedido");
+    const cInc = q("#ord-tab-count-incompletos");
     const cBo = q("#ord-tab-count-bo");
     const cGar = q("#ord-tab-count-garantias");
     if (cPed) cPed.textContent = String(pedidos.length);
+    if (cInc) {
+        cInc.textContent = String(incompletos.length);
+        q("#ord-subtab-incompletos")?.classList.toggle("has-warn", incompletos.length > 0);
+    }
     if (cBo) {
         cBo.textContent = String(bos.length);
         q("#ord-subtab-bo")?.classList.toggle("has-bo", bos.length > 0);
@@ -520,12 +542,13 @@ export async function confirmarLlegadaPieza(orden) {
     if (!ordenLimpia) return false;
 
     const esGarantia = ordenLimpia.charAt(0) === "G";
+    const esSiniestro = ordenLimpia.charAt(0) === "A";
     const ahoraStr = fechaModStr();
     const updates = {};
     updates[`notas/${ordenLimpia}/estatus_pieza`] = ESTATUS_PIEZA.PIEZA_LLEGO;
-    updates[`notas/${ordenLimpia}/observaciones`] = `PIEZA LLEGÓ (${fechaCortaHoy()})`;
     updates[`notas/${ordenLimpia}/fecha_llegada_pieza`] = ahoraStr;
     updates[`notas/${ordenLimpia}/confirmado_por`] = nombreUsuario;
+    updates[`notas/${ordenLimpia}/detalle_incompleto`] = null;
     updates[`notas/${ordenLimpia}/modificado_por`] = nombreUsuario;
     updates[`notas/${ordenLimpia}/fecha`] = ahoraStr;
 
@@ -540,13 +563,71 @@ export async function confirmarLlegadaPieza(orden) {
         toastOrdenes(
             esGarantia
                 ? `Pieza confirmada en ${ordenLimpia}. Enviada a Citas y movida a Pendiente de Cargar.`
-                : `Pieza confirmada en ${ordenLimpia}. Enviada a Citas.`,
+                : (esSiniestro
+                    ? `Llegada completa confirmada en Siniestro ${ordenLimpia}.`
+                    : `Pieza confirmada en ${ordenLimpia}. Enviada a Citas.`),
             "success"
         );
         return true;
     } catch (err) {
         console.error("Error al confirmar llegada:", err);
         Swal.fire("Error", "No se pudo confirmar la llegada en la nube: " + (err?.message || err), "error");
+        return false;
+    }
+}
+
+export async function marcarLlegadaIncompletaSiniestro(orden, itemInfo = null) {
+    if (window.modoPrueba) {
+        Swal.fire("Modo Prueba", "Desactiva el Modo Prueba (2099) para registrar llegadas incompletas en la nube.", "info");
+        return false;
+    }
+
+    const ordenLimpia = String(orden || "").trim().toUpperCase();
+    if (!ordenLimpia || ordenLimpia.charAt(0) !== "A") {
+        toastOrdenes("Esta opción aplica únicamente para órdenes de Siniestros (A).", "info");
+        return false;
+    }
+
+    const notaActual = dbNotas?.[ordenLimpia] || {};
+    const detallePrevio = String(notaActual.detalle_incompleto || "").trim();
+    let detalleNuevo = detallePrevio;
+
+    if (window.Swal) {
+        const subDetalle = itemInfo
+            ? `<p style="margin:4px 0 10px; font-size:0.84rem; color:#5c5950;"><b>${escapeHTML(ordenLimpia)}</b> · ${escapeHTML(itemInfo.nombre || "")} (${escapeHTML(itemInfo.asesor || "")})</p>`
+            : `<p style="margin:4px 0 10px; font-size:0.84rem; color:#5c5950;">Orden de Siniestros <b>${escapeHTML(ordenLimpia)}</b></p>`;
+
+        const res = await Swal.fire({
+            title: detallePrevio ? "Editar faltante del pedido" : "Marcar pedido como Llegó Incompleto",
+            html: `${subDetalle}<p style="margin:0 0 8px; font-size:0.78rem; color:#7c5206;">Anota qué pieza(s) faltan para que Siniestros (Williams) lo vea al instante. El comentario escrito por Siniestros se conservará.</p>`,
+            input: "text",
+            inputValue: detallePrevio,
+            inputPlaceholder: "Ej. Falta fascia delantera y faro izquierdo...",
+            showCancelButton: true,
+            confirmButtonText: "Guardar como Incompleto",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#c2410c"
+        });
+        if (!res.isConfirmed) return false;
+        detalleNuevo = String(res.value || "").trim();
+    }
+
+    const ahoraStr = fechaModStr();
+    const updates = {};
+    updates[`notas/${ordenLimpia}/estatus_pieza`] = ESTATUS_PIEZA.PIEZA_INCOMPLETA;
+    updates[`notas/${ordenLimpia}/detalle_incompleto`] = detalleNuevo;
+    updates[`notas/${ordenLimpia}/fecha_incompleto`] = ahoraStr;
+    updates[`notas/${ordenLimpia}/incompleto_por`] = nombreUsuario;
+    updates[`notas/${ordenLimpia}/modificado_por`] = nombreUsuario;
+    updates[`notas/${ordenLimpia}/fecha`] = ahoraStr;
+
+    try {
+        await update(ref(dbOrdenes), updates);
+        toastOrdenes(`Siniestro ${ordenLimpia} marcado como Llegó Incompleto → movido a Incompletos (Siniestros).`, "warning");
+        return true;
+    } catch (err) {
+        console.error("Error al marcar llegada incompleta:", err);
+        Swal.fire("Error", "No se pudo actualizar en la nube: " + (err?.message || err), "error");
         return false;
     }
 }
@@ -636,6 +717,7 @@ function exportarOrdenesVisiblesExcel() {
         dataAExportar.push({
             ...filaSanitizada,
             "Estatus": sanitizeExcelCell(notas.estatus_pieza || ""),
+            "Faltante Siniestros": sanitizeExcelCell(notas.detalle_incompleto || ""),
             "Proceso Garantía": sanitizeExcelCell(notas.carga_garantia || ""),
             "Fecha Cita": sanitizeExcelCell(notas.fecha_cita ? formatearIsoADmy(notas.fecha_cita) : ""),
             "Seguimiento": sanitizeExcelCell(notas.comentario || ""),
@@ -652,8 +734,14 @@ function exportarOrdenesVisiblesExcel() {
 
     const prefijo = tabActivo === "bo"
         ? "Ordenes_BackOrder"
-        : (tabActivo === "garantias" ? "Garantias_Pendiente_Cargar" : "Ordenes_En_Pedido");
-    const hoja = tabActivo === "bo" ? "BackOrder" : (tabActivo === "garantias" ? "Pendiente_Cargar" : "En_Pedido");
+        : (tabActivo === "garantias"
+            ? "Garantias_Pendiente_Cargar"
+            : (tabActivo === "incompletos" ? "Siniestros_Incompletos" : "Ordenes_En_Pedido"));
+    const hoja = tabActivo === "bo"
+        ? "BackOrder"
+        : (tabActivo === "garantias"
+            ? "Pendiente_Cargar"
+            : (tabActivo === "incompletos" ? "Siniestros_Incompletos" : "En_Pedido"));
 
     const wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(dataAExportar), hoja);
@@ -689,6 +777,10 @@ function htmlEstructuraBase() {
                 <button type="button" class="ord-subtab activo" id="ord-subtab-pedido" data-tab="pedido" role="tab">
                     <span>En Pedido</span>
                     <span class="ord-subtab-count" id="ord-tab-count-pedido">0</span>
+                </button>
+                <button type="button" class="ord-subtab" id="ord-subtab-incompletos" data-tab="incompletos" role="tab">
+                    <span>Incompletos (Siniestros)</span>
+                    <span class="ord-subtab-count" id="ord-tab-count-incompletos">0</span>
                 </button>
                 <button type="button" class="ord-subtab" id="ord-subtab-bo" data-tab="bo" role="tab">
                     <span>Back Order (BO)</span>
@@ -796,14 +888,41 @@ function ordenarListaOrdenes(ordenes, sortCfg) {
 }
 
 function htmlCeldaAccionPorTab(item) {
+    const esSiniestro = item.letra === "A";
+
     if (tabActivo === "pedido") {
         return `
             <div class="ord-estatus-stack">
                 <span class="ord-est-pill pedido">En Pedido</span>
                 ${item.fecha_pedido ? `<small class="ord-est-meta">${escapeHTML(item.fecha_pedido)}</small>` : ""}
-                <button type="button" class="btn-oscuro ord-btn-mini" data-action="confirmar-pieza" data-orden="${escapeHTML(item.orden)}">
-                    ✓ Confirmar llegada
-                </button>
+                <div class="ord-btn-col">
+                    <button type="button" class="btn-oscuro ord-btn-mini" data-action="confirmar-pieza" data-orden="${escapeHTML(item.orden)}">
+                        ${esSiniestro ? "✓ Llegó Completo" : "✓ Confirmar llegada"}
+                    </button>
+                    ${esSiniestro ? `
+                        <button type="button" class="btn-pildora ord-btn-mini ord-btn-incompleto" data-action="marcar-incompleto" data-orden="${escapeHTML(item.orden)}">
+                            ⚠ Llegó Incompleto
+                        </button>
+                    ` : ""}
+                </div>
+            </div>
+        `;
+    }
+
+    if (tabActivo === "incompletos") {
+        return `
+            <div class="ord-estatus-stack">
+                <span class="ord-est-pill incompleto">⚠ Llegó Incompleto</span>
+                ${item.fecha_incompleto ? `<small class="ord-est-meta">Registrado: ${escapeHTML(item.fecha_incompleto)}</small>` : ""}
+                ${item.detalle_incompleto ? `<div class="ord-faltante-note">Falta: ${escapeHTML(item.detalle_incompleto)}</div>` : ""}
+                <div class="ord-btn-col">
+                    <button type="button" class="btn-oscuro ord-btn-mini ord-btn-cargar-garantia" data-action="confirmar-pieza" data-orden="${escapeHTML(item.orden)}">
+                        ✓ Confirmar llegada completa
+                    </button>
+                    <button type="button" class="btn-pildora ord-btn-mini ord-btn-incompleto" data-action="marcar-incompleto" data-orden="${escapeHTML(item.orden)}">
+                        ✎ ${item.detalle_incompleto ? "Editar faltante" : "Anotar faltante"}
+                    </button>
+                </div>
             </div>
         `;
     }
@@ -814,13 +933,20 @@ function htmlCeldaAccionPorTab(item) {
             ? `<span class="ord-est-pill ${claseBadgeEstatus(est)}">${escapeHTML(est)}</span>`
             : `<span class="ord-est-pill bo">Back Order</span>`;
         const btnConfirm = est === ESTATUS_PIEZA.EN_PEDIDO
-            ? `<button type="button" class="btn-oscuro ord-btn-mini" data-action="confirmar-pieza" data-orden="${escapeHTML(item.orden)}">✓ Confirmar llegada</button>`
+            ? `<button type="button" class="btn-oscuro ord-btn-mini" data-action="confirmar-pieza" data-orden="${escapeHTML(item.orden)}">${esSiniestro ? "✓ Llegó Completo" : "✓ Confirmar llegada"}</button>`
+            : (esSiniestro && est === ESTATUS_PIEZA.PIEZA_INCOMPLETA
+                ? `<button type="button" class="btn-oscuro ord-btn-mini ord-btn-cargar-garantia" data-action="confirmar-pieza" data-orden="${escapeHTML(item.orden)}">✓ Llegó Completo</button>`
+                : "");
+        const btnInc = esSiniestro && est === ESTATUS_PIEZA.EN_PEDIDO
+            ? `<button type="button" class="btn-pildora ord-btn-mini ord-btn-incompleto" data-action="marcar-incompleto" data-orden="${escapeHTML(item.orden)}">⚠ Llegó Incompleto</button>`
             : "";
         return `
             <div class="ord-estatus-stack">
                 ${pillEstatus}
                 ${item.fecha_pedido && est === ESTATUS_PIEZA.EN_PEDIDO ? `<small class="ord-est-meta">Pedido: ${escapeHTML(item.fecha_pedido)}</small>` : ""}
+                ${esSiniestro && est === ESTATUS_PIEZA.PIEZA_INCOMPLETA && item.detalle_incompleto ? `<div class="ord-faltante-note">Falta: ${escapeHTML(item.detalle_incompleto)}</div>` : ""}
                 ${btnConfirm}
+                ${btnInc}
             </div>
         `;
     }
@@ -846,7 +972,9 @@ function htmlCeldaAccionPorTab(item) {
 function htmlTablaSeccion(key, sec, sortCfg, tieneFiltro) {
     const tituloColAccion = tabActivo === "pedido"
         ? "Confirmar Pieza"
-        : (tabActivo === "bo" ? "Estatus / Acción" : "Carga de Garantía");
+        : (tabActivo === "incompletos"
+            ? "Pedido Incompleto"
+            : (tabActivo === "bo" ? "Estatus / Acción" : "Carga de Garantía"));
 
     const filasHtml = sec.ordenes.map((item) => {
         const badgeClass = item.semaforo === "bo"
@@ -920,14 +1048,16 @@ function actualizarUiSubtabs() {
     const scopePill = q("#ord-scope-pill");
     const semWrap = q("#ord-ctrl-semaforo-wrap");
 
-    ["pedido", "bo", "garantias"].forEach((t) => {
+    ["pedido", "incompletos", "bo", "garantias"].forEach((t) => {
         q(`#ord-subtab-${t}`)?.classList.toggle("activo", tabActivo === t);
     });
 
     if (scopePill) {
         scopePill.textContent = tabActivo === "pedido"
             ? "Refacciones · En Pedido"
-            : (tabActivo === "bo" ? "Refacciones · Back Order (BO)" : "Refacciones · Garantías Pendiente de Cargar");
+            : (tabActivo === "incompletos"
+                ? "Refacciones · Siniestros con Pedido Incompleto"
+                : (tabActivo === "bo" ? "Refacciones · Back Order (BO)" : "Refacciones · Garantías Pendiente de Cargar"));
     }
 
     if (semWrap) {
@@ -997,7 +1127,9 @@ function renderizarTablero(secciones) {
     const elBtnToggleAll = q("#ord-btn-toggle-all");
     if (!elDashboard) return;
 
-    const seccionesOrden = tabActivo === "garantias" ? ["G"] : TODAS_LAS_SECCIONES;
+    const seccionesOrden = tabActivo === "garantias"
+        ? ["G"]
+        : (tabActivo === "incompletos" ? ["A"] : TODAS_LAS_SECCIONES);
     const seccionesConDatos = seccionesOrden.filter(k => secciones[k]?.ordenes.length > 0);
     const seccionesAbiertas = seccionesAbiertasPorTab[tabActivo];
 
@@ -1005,7 +1137,10 @@ function renderizarTablero(secciones) {
         elDashboard.innerHTML = "";
         if (tabActivo === "pedido") {
             if (elEmptyTitle) elEmptyTitle.textContent = "Sin piezas pendientes en pedido";
-            if (elEmptySub) elEmptySub.textContent = "Cuando Garantías o Normales marquen una orden como 'En Pedido', aparecerá aquí para confirmar su llegada.";
+            if (elEmptySub) elEmptySub.textContent = "Cuando Garantías, Normales o Siniestros marquen una orden como 'En Pedido', aparecerá aquí para confirmar su llegada.";
+        } else if (tabActivo === "incompletos") {
+            if (elEmptyTitle) elEmptyTitle.textContent = "Sin pedidos incompletos de Siniestros";
+            if (elEmptySub) elEmptySub.textContent = "Cuando marques una orden de Siniestros (A) como 'Llegó Incompleto', permanecerá aquí hasta confirmar la llegada completa.";
         } else if (tabActivo === "bo") {
             if (elEmptyTitle) elEmptyTitle.textContent = "Sin órdenes en Back Order (BO)";
             if (elEmptySub) elEmptySub.textContent = "Todas las órdenes marcadas con Seguimiento 'BO' aparecerán concentradas en esta sección.";
@@ -1154,6 +1289,9 @@ function analizarDatos(datos) {
             estatus_pieza: notas.estatus_pieza,
             fecha_pedido: notas.fecha_pedido,
             fecha_llegada_pieza: notas.fecha_llegada_pieza,
+            fecha_incompleto: notas.fecha_incompleto,
+            incompleto_por: notas.incompleto_por,
+            detalle_incompleto: notas.detalle_incompleto,
             fecha_cita: notas.fecha_cita,
             carga_garantia: notas.carga_garantia,
             fecha_pendiente_carga: notas.fecha_pendiente_carga
@@ -1580,7 +1718,9 @@ export function montarVistaOrdenesPedidos(tabInicial = null) {
     });
     q("#ord-btn-toggle-all").addEventListener("click", () => {
         if (!datosGlobales) return;
-        const seccionesOrden = tabActivo === "garantias" ? ["G"] : TODAS_LAS_SECCIONES;
+        const seccionesOrden = tabActivo === "garantias"
+            ? ["G"]
+            : (tabActivo === "incompletos" ? ["A"] : TODAS_LAS_SECCIONES);
         const conDatos = seccionesOrden.filter(k => datosGlobales[k]?.ordenes.length > 0);
         const seccionesAbiertas = seccionesAbiertasPorTab[tabActivo];
         const todasAbiertas = conDatos.length > 0 && conDatos.every(k => seccionesAbiertas.has(k));
@@ -1642,6 +1782,14 @@ export function montarVistaOrdenesPedidos(tabInicial = null) {
         if (btnConfirm) {
             e.stopPropagation();
             confirmarLlegadaPieza(btnConfirm.dataset.orden);
+            return;
+        }
+
+        const btnIncompleto = e.target.closest("[data-action='marcar-incompleto']");
+        if (btnIncompleto) {
+            e.stopPropagation();
+            const ord = btnIncompleto.dataset.orden;
+            marcarLlegadaIncompletaSiniestro(ord, indiceOrdenesVisibles.get(ord));
             return;
         }
 

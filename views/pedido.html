@@ -5,6 +5,7 @@
     <div style="margin-top:14px; padding:26px; border: 1.5px dashed #cfc7b2; text-align:center; border-radius:14px; background: var(--fondo-pagina);">
         <input type="file" id="excel-pedido" accept=".xlsx, .xls, .csv" style="display:none;" onchange="window.procesarReporteEstadistico(event)">
         <button type="button" class="btn-oscuro" onclick="document.getElementById('excel-pedido').click()">📂 Subir "rptestadistico.xls"</button>
+        <div id="estado-estadistico-nube" style="margin-top:10px; font-size:0.8rem; color:var(--texto-secundario);">Cargando estado de promedios en nube...</div>
     </div>
 
     <div style="margin-top:22px; display:flex; justify-content: space-between; align-items:center; flex-wrap:wrap; gap:10px;">

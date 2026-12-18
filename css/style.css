@@ -1105,6 +1105,7 @@ table input.disp-pieza { background: transparent !important; border: none !impor
 .qs-stock-zero { font-size: 0.7rem; font-weight: 700; color: var(--color-error); background: #fbeae8; padding: 2px 7px; border-radius: 999px; }
 .qs-stock-cloud { font-size: 0.7rem; font-weight: 700; color: var(--color-info); background: #e8eefc; padding: 2px 7px; border-radius: 999px; }
 .qs-stock-cloud-match { background: #dbeafe; border: 1px solid #60a5fa; color: #1d4ed8; }
+.qs-stock-low { font-size: 0.68rem; font-weight: 800; color: #c2410c; background: #ffedd5; border: 1px solid #fdba74; padding: 2px 6px; border-radius: 999px; }
 
 .modelo-carpeta-pill {
     display: inline-flex;
@@ -1198,6 +1199,23 @@ table input.disp-pieza { background: transparent !important; border: none !impor
     justify-content: space-between;
     gap: 6px;
     flex-wrap: wrap;
+}
+.alerta-stock-bajo {
+    border-radius: 6px;
+    padding: 3px 7px;
+    margin-top: 3px;
+    font-size: 10.5px;
+    line-height: 1.32;
+}
+.alerta-stock-bajo.urgente {
+    color: #9a3412;
+    background: #ffedd5;
+    border: 1px solid #fb923c;
+}
+.alerta-stock-bajo.aviso {
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
 }
 .btn-aplicar-precio-cloud {
     background: var(--color-info);
