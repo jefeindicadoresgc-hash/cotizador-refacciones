@@ -567,6 +567,18 @@ function obtenerAlertasOperativasRefacciones() {
     const alertas = [];
     const fechaHoy = obtenerFechaLocalISO();
 
+    const prepPend = window.resumenPrepikingRefacciones?.pendientes || 0;
+    if (prepPend > 0) {
+        alertas.push({
+            id: `prep_citas_pend_${fechaHoy}_${prepPend}`,
+            urgente: true,
+            titulo: "Prepiking Citas por Confirmar",
+            texto: `Hay <strong>${prepPend}</strong> cita(s) del próximo día laboral esperando que confirmes si hay refacciones disponibles.`,
+            btnTexto: "Ir a Prepiking",
+            accion: () => window.cambiarVista?.("prepiking")
+        });
+    }
+
     if (resumenOrdenes.pendienteCargar > 0) {
         const ej = resumenOrdenes.topPendienteCargar[0];
         alertas.push({

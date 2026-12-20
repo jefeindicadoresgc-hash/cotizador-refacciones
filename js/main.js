@@ -9,15 +9,16 @@ import { cargarObsoletosDesdeDB } from "./modules/obsoletos.js";
 import { cargarEstadisticoDesdeDB, actualizarBannerEstadistico } from "./modules/pedido.js";
 import { recrearCotizacion } from "./modules/recrear.js";
 import { inicializarMonitorOrdenesPedidos, montarVistaOrdenesPedidos } from "./modules/ordenesPedidos.js";
+import { inicializarMonitorPrepikingCitas, montarVistaPrepikingCitas } from "./modules/prepikingCitas.js";
 import { iniciarLepaRefacciones, evaluarAlertasLepa } from "./modules/lepa.js";
 
 const VISTAS_PERMITIDAS = new Set([
     "nueva", "buscador", "inventario", "sobrantes",
-    "pedido", "layout", "ordenes", "acme", "accesorios"
+    "pedido", "layout", "prepiking", "ordenes", "acme", "accesorios"
 ]);
 
 // Vistas que no dependen de la carga diaria del inventario de refacciones
-const VISTAS_LIBRES = new Set(["inventario", "ordenes", "acme", "accesorios"]);
+const VISTAS_LIBRES = new Set(["inventario", "prepiking", "ordenes", "acme", "accesorios"]);
 
 const TITULOS_VISTAS = {
     nueva: "Generar Cotización · Hyundai Coatzacoalcos",
@@ -26,6 +27,7 @@ const TITULOS_VISTAS = {
     sobrantes: "Almacén y Obsoletos · Hyundai Coatzacoalcos",
     pedido: "Cálculo de Pedido · Hyundai Coatzacoalcos",
     layout: "Layout del Almacén · Hyundai Coatzacoalcos",
+    prepiking: "Prepiking Citas (Confirmación) · Hyundai Coatzacoalcos",
     ordenes: "Control de Órdenes · Hyundai Coatzacoalcos",
     acme: "Ventas y Compras (Planta) · Hyundai Coatzacoalcos",
     accesorios: "Venta de Accesorios · Hyundai Coatzacoalcos"
@@ -95,8 +97,9 @@ window.onload = async () => {
         cargarEstadisticoDesdeDB()
     ]);
 
-    // Monitor ligero en tiempo real de Control de Órdenes (badge + Lepa)
+    // Monitor ligero en tiempo real de Control de Órdenes y Prepiking Citas (badge + Lepa)
     inicializarMonitorOrdenesPedidos();
+    inicializarMonitorPrepikingCitas();
     iniciarLepaRefacciones();
 
     document.querySelectorAll(".menu-btn").forEach(btn => {
@@ -193,6 +196,9 @@ window.cambiarVista = async function (vista) {
     });
     seccion.style.display = "block";
 
+    if (vista === "prepiking") {
+        montarVistaPrepikingCitas();
+    }
     if (vista === "ordenes") {
         montarVistaOrdenesPedidos();
     }
