@@ -11,6 +11,7 @@ import { recrearCotizacion } from "./modules/recrear.js";
 import { inicializarMonitorOrdenesPedidos, montarVistaOrdenesPedidos } from "./modules/ordenesPedidos.js";
 import { inicializarMonitorPrepikingCitas, montarVistaPrepikingCitas } from "./modules/prepikingCitas.js";
 import { iniciarLepaRefacciones, evaluarAlertasLepa } from "./modules/lepa.js";
+import { inicializarAvisoNovedadesRefacciones } from "./modules/avisoNovedades.js";
 
 const VISTAS_PERMITIDAS = new Set([
     "nueva", "buscador", "inventario", "sobrantes",
@@ -101,6 +102,7 @@ window.onload = async () => {
     inicializarMonitorOrdenesPedidos();
     inicializarMonitorPrepikingCitas();
     iniciarLepaRefacciones();
+    inicializarAvisoNovedadesRefacciones();
 
     document.querySelectorAll(".menu-btn").forEach(btn => {
         btn.addEventListener("click", () => {
