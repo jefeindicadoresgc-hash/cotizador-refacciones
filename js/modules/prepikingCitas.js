@@ -33,6 +33,29 @@ function fechaCorta(fechaStr) {
     return p.length >= 2 ? `${p[0].padStart(2, "0")}/${p[1].padStart(2, "0")}` : String(fechaStr || "");
 }
 
+const MAPA_ANIO_VIN = {
+    A: 2010, B: 2011, C: 2012, D: 2013, E: 2014, F: 2015, G: 2016, H: 2017,
+    J: 2018, K: 2019, L: 2020, M: 2021, N: 2022, P: 2023, R: 2024, S: 2025,
+    T: 2026, V: 2027, W: 2028, X: 2029, Y: 2030,
+    1: 2001, 2: 2002, 3: 2003, 4: 2004, 5: 2005, 6: 2006, 7: 2007, 8: 2008, 9: 2009
+};
+
+function obtenerAnioVehiculo(cita) {
+    const directo = String(cita?.Anio || cita?.anio || cita?.Modelo || cita?.modelo_anio || "").trim();
+    const mDir = directo.match(/\b(20\d{2}|19\d{2})\b/);
+    if (mDir) return mDir[1];
+
+    const mVeh = String(cita?.Vehiculo || "").match(/\b(20\d{2})\b/);
+    if (mVeh) return mVeh[1];
+
+    const vin = String(cita?.VIN || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (vin.length >= 10) {
+        const anio = MAPA_ANIO_VIN[vin.charAt(9)];
+        if (anio) return String(anio);
+    }
+    return "";
+}
+
 function formatearFechaDMY(d) {
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }
@@ -211,11 +234,12 @@ async function rechazarCitaRefacciones(folio) {
     let textoFaltante = "";
 
     if (window.Swal) {
+        const anioCita = obtenerAnioVehiculo(cita);
         const res = await window.Swal.fire({
             title: `Rechazar cita · Folio ${escapeHTML(folio)}`,
             html: `
                 <div style="text-align:left; font-size:0.84rem; color:#5c5950; margin-bottom:10px; padding:10px 12px; border-radius:10px; background:#f5f3ec; border:1px solid #dfd9c8;">
-                    <strong>${escapeHTML(cita.Cliente || "Cliente")}</strong> · ${escapeHTML(cita.Vehiculo || "")}<br>
+                    <strong>${escapeHTML(cita.Cliente || "Cliente")}</strong> · ${escapeHTML(cita.Vehiculo || "")}${anioCita ? ` <strong>(${escapeHTML(anioCita)})</strong>` : ""}<br>
                     Cita: <strong>${escapeHTML(cita.Fecha)} ${escapeHTML(cita.Hora || "")}</strong> · VIN: <code>${escapeHTML(cita.VIN || "S/V")}</code><br>
                     Servicio: ${escapeHTML(cita.Servicio || "—")}
                 </div>
@@ -327,6 +351,7 @@ function inyectarEstilosPrepiking() {
         .prep-faltante-txt { font-size:0.73rem; color:#b83227; font-weight:600; margin-top:3px; max-width:220px; line-height:1.3; }
         .prep-vin-btn { background:var(--fondo-pagina, #f5f3ec); border:1px solid var(--borde-suave, #dfd9c8); border-radius:6px; padding:2px 7px; font-family:monospace; font-size:0.75rem; font-weight:700; cursor:pointer; color:#181818; }
         .prep-vin-btn:hover { background:#181818; color:#ffffff; border-color:#181818; }
+        .prep-anio-pill { display:inline-block; margin-left:5px; padding:1px 7px; border-radius:999px; background:#181818; color:#ffffff; font-size:0.7rem; font-weight:800; vertical-align:middle; letter-spacing:0.02em; }
         .prep-acciones { display:flex; gap:6px; flex-wrap:nowrap; }
         .prep-btn-ok { background:#256d47; color:#ffffff; border:none; border-radius:999px; padding:6px 11px; font-size:0.74rem; font-weight:700; cursor:pointer; white-space:nowrap; }
         .prep-btn-ok:hover { opacity:0.9; }
@@ -377,7 +402,7 @@ function asegurarCascaronPrepiking() {
                         <th>Folio</th>
                         <th>Asesor</th>
                         <th>Cliente</th>
-                        <th>Vehículo / Placas</th>
+                        <th>Vehículo / Año / Placas</th>
                         <th>VIN (Clic copiar)</th>
                         <th>Servicio</th>
                         <th>Estatus Refacciones</th>
@@ -439,7 +464,8 @@ function renderVistaPrepiking() {
     const filtradas = base.filter(c => {
         if (filtroEstado !== "todos" && obtenerEstatusRef(c) !== filtroEstado) return false;
         if (!q) return true;
-        const blob = `${c.Folio || ""} ${c.Cliente || ""} ${c.Vehiculo || ""} ${c.VIN || ""} ${c.Placas || ""} ${c.Servicio || ""} ${c.Asesor || ""}`.toLowerCase();
+        const anio = obtenerAnioVehiculo(c);
+        const blob = `${c.Folio || ""} ${c.Cliente || ""} ${c.Vehiculo || ""} ${anio} ${c.VIN || ""} ${c.Placas || ""} ${c.Servicio || ""} ${c.Asesor || ""}`.toLowerCase();
         return blob.includes(q);
     });
 
@@ -465,13 +491,15 @@ function renderVistaPrepiking() {
                 : String(c.Asesor || "Sin Asesor");
 
             const vinSeguro = escapeHTML(c.VIN || "S/V");
+            const anioVeh = obtenerAnioVehiculo(c);
+            const anioBadge = anioVeh ? `<span class="prep-anio-pill" title="Año / Modelo del vehículo">${escapeHTML(anioVeh)}</span>` : "";
             return `
                 <tr class="${rowCls}">
                     <td style="white-space:nowrap;"><strong>${escapeHTML(fechaCorta(c.Fecha))}</strong><div style="font-size:0.76rem; color:var(--texto-secundario);">${escapeHTML(c.Hora || "—")}</div></td>
                     <td><strong>${escapeHTML(c.Folio)}</strong></td>
                     <td>${escapeHTML(aseCorto)}</td>
                     <td><strong>${escapeHTML(c.Cliente || "Sin nombre")}</strong></td>
-                    <td><strong>${escapeHTML(c.Vehiculo || "—")}</strong><div style="font-size:0.72rem; color:var(--texto-secundario);">${escapeHTML(c.Placas || "S/P")}</div></td>
+                    <td><strong>${escapeHTML(c.Vehiculo || "—")}</strong>${anioBadge}<div style="font-size:0.72rem; color:var(--texto-secundario);">${escapeHTML(c.Placas || "S/P")}</div></td>
                     <td><button type="button" class="prep-vin-btn" data-copy-vin="${vinSeguro}" title="Clic para copiar VIN">${vinSeguro}</button></td>
                     <td style="max-width:240px;">${escapeHTML(c.Servicio || "—")}</td>
                     <td>${badge}</td>

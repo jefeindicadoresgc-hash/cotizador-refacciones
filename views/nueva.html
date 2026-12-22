@@ -21,11 +21,17 @@
         </div>
         <div class="input-group"><label>Fecha</label><input type="text" id="fecha" readonly></div>
         <div class="input-group disabled-until-vin">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-                <label style="margin:0;">Modelo del Vehículo</label>
-                <span id="modelo-carpeta-pill" class="modelo-carpeta-pill" style="display:none;"></span>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+                <label style="margin:0;">Modelo y Año del Vehículo</label>
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                    <span id="vin-smart-badge" class="vin-smart-badge" style="display:none;"></span>
+                    <span id="modelo-carpeta-pill" class="modelo-carpeta-pill" style="display:none;"></span>
+                </div>
             </div>
-            <input type="text" id="modelo" list="lista-modelos-hyundai" placeholder="Ej. CRETA, HB20, I10, TUCSON..." style="text-transform: uppercase;" disabled>
+            <div style="display:grid; grid-template-columns: 1fr 86px; gap:8px;">
+                <input type="text" id="modelo" list="lista-modelos-hyundai" placeholder="Ej. CRETA, HB20, I10, TUCSON..." style="text-transform: uppercase;" disabled>
+                <input type="text" id="anio-vehiculo" maxlength="4" placeholder="AÑO" title="Año modelo detectado del VIN (editable)" oninput="this.value = this.value.replace(/[^0-9]/g, '')" style="text-align:center; font-weight:700;" disabled>
+            </div>
             <datalist id="lista-modelos-hyundai">
                 <option value="HB20"></option>
                 <option value="CRETA"></option>
@@ -73,6 +79,9 @@
         </button>
     </div>
 
+    <!-- PANEL INTELIGENTE DE PIEZAS FRECUENTES / FAVORITAS POR MODELO Y AÑO -->
+    <div id="panel-piezas-comunes" class="piezas-comunes-panel" style="display:none;"></div>
+
     <!-- TABLA CON LAS 8 COLUMNAS EXACTAS -->
     <div class="table-container disabled-until-vin" id="area-refacciones">
         <table id="tabla-refacciones">
@@ -110,6 +119,7 @@
             <p style="margin: 5px 0;">5. La disponibilidad mostrada es de carácter informativo y está sujeta a venta previa.</p>
             <p style="margin: 5px 0;">6. Tiempos de entrega en Backorder sujetos a logística del fabricante.</p>
             <p style="margin: 5px 0;">7. Para todos los pedidos se requiere un anticipo del 100% del valor de la pieza.</p>
+            <p style="margin: 5px 0;">8. Una vez pagada la refacción o el anticipo, no se aceptan cancelaciones del pedido.</p>
         </div>
 
         <div class="totales-box" style="text-align: right; margin-top: 20px; font-size:16px; font-weight:800; color:var(--text-main);">

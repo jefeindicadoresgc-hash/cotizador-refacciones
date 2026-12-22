@@ -1,5 +1,6 @@
-import { db } from "../config/firebase.js";
+import { db, dbCorporativo } from "../config/firebase.js";
 import { doc, setDoc, getDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { ref as refRTDB, onValue as onValueRTDB } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { escapeHTML, cleanPartNumber, getTodayDDMMYYYY, isSameDayEsMX, readExcelAsMatrix } from "../utils/formatters.js";
 
 window.piezasInventario = [];
@@ -7,7 +8,91 @@ window.inventarioMap = new Map();
 window.inventarioAlDia = false;
 window.inventarioAlDiaReal = false;
 window.fechaUltimoInventario = "Nunca";
+window.tsCargaInventario = 0;
 window.ubicacionesAlmacen = {};
+window.consumosDiaMap = new Map();
+
+let consumosMonitorIniciado = false;
+
+function fechaHoyISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function inicializarMonitorConsumosDia() {
+    if (consumosMonitorIniciado || !dbCorporativo) return;
+    consumosMonitorIniciado = true;
+
+    const hoyKey = fechaHoyISO();
+    onValueRTDB(refRTDB(dbCorporativo, `consumos_inventario_dia/${hoyKey}`), (snap) => {
+        const raw = snap.val() || {};
+        const mapa = new Map();
+        const tsBase = Number(window.tsCargaInventario || 0);
+
+        Object.values(raw).forEach((item) => {
+            if (!item || item.anulado) return;
+            const cleanS = cleanPartNumber(item.cleanSerie || item.numeroParte || "");
+            const cant = Math.max(0, Number(item.cantidad) || 0);
+            if (!cleanS || cant <= 0) return;
+            // Si el inventario de hoy se volvió a subir después de este consumo, ya viene descontado en el DMS
+            const tsConsumo = Number(item.ts || 0);
+            if (tsBase > 0 && tsConsumo > 0 && tsConsumo < tsBase) return;
+
+            if (!mapa.has(cleanS)) {
+                mapa.set(cleanS, { cantidad: 0, detalles: [] });
+            }
+            const entry = mapa.get(cleanS);
+            entry.cantidad += cant;
+            entry.detalles.push({
+                cantidad: cant,
+                asesor: item.asesor || "Asesor",
+                folio: item.folio || "",
+                ts: tsConsumo
+            });
+        });
+
+        window.consumosDiaMap = mapa;
+
+        // Refrescar vistas visibles con la disponibilidad real actualizada
+        if (typeof window.renderTablaInventario === "function") window.renderTablaInventario();
+        if (typeof window.refrescarDisponibilidadCotizador === "function") window.refrescarDisponibilidadCotizador();
+        const modVal = document.getElementById("modelo")?.value || "";
+        const anioVal = document.getElementById("anio-vehiculo")?.value || "";
+        if (modVal && typeof window.renderPanelPiezasComunes === "function") {
+            window.renderPanelPiezasComunes(modVal, anioVal);
+        }
+    }, (err) => {
+        console.warn("Error monitoreando consumos_inventario_dia:", err);
+    });
+}
+
+/**
+ * Calcula la disponibilidad real en tiempo real restando las piezas
+ * vendidas hoy como Adicional por los asesores de servicio.
+ */
+window.obtenerDisponibleReal = function (piezaOSerie) {
+    let inv = null;
+    let cleanS = "";
+    if (piezaOSerie && typeof piezaOSerie === "object") {
+        inv = piezaOSerie;
+        cleanS = piezaOSerie.cleanSerie || cleanPartNumber(piezaOSerie.serie);
+    } else {
+        cleanS = cleanPartNumber(piezaOSerie);
+        inv = cleanS ? (window.inventarioMap?.get(cleanS) || null) : null;
+    }
+
+    const base = inv ? Math.max(0, Number(inv.disponible) || 0) : 0;
+    const consumo = cleanS ? (window.consumosDiaMap?.get(cleanS) || null) : null;
+    const consumidoHoy = consumo ? Math.max(0, Number(consumo.cantidad) || 0) : 0;
+    const disponibleReal = Math.max(0, base - consumidoHoy);
+
+    return {
+        disponibleBase: base,
+        consumidoHoy,
+        disponibleReal,
+        detalles: consumo ? consumo.detalles : []
+    };
+};
 
 function reconstruirIndiceInventario() {
     const mapa = new Map();
@@ -72,6 +157,7 @@ export async function cargarInventarioDesdeDB() {
             const numPartes = dataMeta.partes || 0;
 
             window.fechaUltimoInventario = dataMeta.fechaActualizacion || "Nunca";
+            window.tsCargaInventario = Number(dataMeta.tsCarga || 0);
             window.inventarioAlDiaReal = isSameDayEsMX(dataMeta.fechaActualizacion);
             window.inventarioAlDia = window.inventarioAlDiaReal || window.modoPrueba;
 
@@ -154,8 +240,10 @@ window.procesarExcelInventario = async function (event) {
         const numOfChunks = Math.ceil(inventarioArray.length / chunkSize);
         const fechaHoy = getTodayDDMMYYYY();
 
+        const ahoraCarga = Date.now();
         await setDoc(doc(db, "configuracion", "inventario_meta"), {
             fechaActualizacion: fechaHoy,
+            tsCarga: ahoraCarga,
             totalPiezas: inventarioArray.length,
             partes: numOfChunks
         });
@@ -175,6 +263,7 @@ window.procesarExcelInventario = async function (event) {
         window.inventarioAlDiaReal = true;
         window.inventarioAlDia = true;
         window.fechaUltimoInventario = fechaHoy;
+        window.tsCargaInventario = ahoraCarga;
 
         actualizarBannerInventario();
         if (window.renderTablaInventario) window.renderTablaInventario();
@@ -230,13 +319,17 @@ window.renderTablaInventario = function () {
     piezasMostrar.forEach(p => {
         const infoUbi = window.ubicacionesAlmacen[p.cleanSerie] || { ubicacionStr: "Sin Asignar", fecha: "Nunca" };
         const textoMostrar = infoUbi.ubicacionStr || infoUbi.ubicacion || "Sin Asignar";
+        const dispInfo = window.obtenerDisponibleReal(p);
+        const dispCellHtml = dispInfo.consumidoHoy > 0
+            ? `<span style="color:${dispInfo.disponibleReal > 0 ? "#b45309" : "#b83227"};">${escapeHTML(dispInfo.disponibleReal)}</span><br><span style="font-size:10px; color:#b45309; font-weight:600;" title="Descontado hoy por venta adicional de asesor">−${dispInfo.consumidoHoy} asesor</span>`
+            : `${escapeHTML(dispInfo.disponibleReal)}`;
 
         const tr = document.createElement("tr");
         tr.innerHTML = `
             <td style="font-weight:bold; border-bottom: 1px solid #ddd; padding: 8px;">${escapeHTML(p.serie)}</td>
             <td style="border-bottom: 1px solid #ddd; padding: 8px;">${escapeHTML(p.descripcion)}</td>
             <td style="border-bottom: 1px solid #ddd; padding: 8px;">$${Number(p.precio || 0).toFixed(2)}</td>
-            <td style="border-bottom: 1px solid #ddd; padding: 8px; font-weight:bold; text-align:center;">${escapeHTML(p.disponible)}</td>
+            <td style="border-bottom: 1px solid #ddd; padding: 8px; font-weight:bold; text-align:center;">${dispCellHtml}</td>
             <td style="border-bottom: 1px solid #ddd; padding: 8px; text-align:center; font-weight:bold; color:#005c32;" id="txt-ubi-${escapeHTML(p.cleanSerie)}">${escapeHTML(textoMostrar)}</td>
             <td style="border-bottom: 1px solid #ddd; padding: 8px; text-align:center; font-size:11px; color:#888;" id="fec-${escapeHTML(p.cleanSerie)}">${escapeHTML(infoUbi.fecha || "Nunca")}</td>
             <td style="border-bottom: 1px solid #ddd; padding: 8px; text-align:center;"></td>

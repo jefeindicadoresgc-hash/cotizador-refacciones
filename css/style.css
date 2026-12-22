@@ -1273,3 +1273,173 @@ table input.disp-pieza { background: transparent !important; border: none !impor
     .admin-topbar { position: static; }
     .kpi-charts-grid { grid-template-columns: 1fr; }
 }
+
+/* ==========================================
+   11. COTIZADOR INTELIGENTE (VIN + PIEZAS COMUNES + CONSUMO ASESOR)
+   ========================================== */
+.vin-smart-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    background: #e8eefc;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+.vin-smart-badge.exacto { background: #e4f2e8; color: #166534; border-color: #bbf7d0; }
+.vin-smart-badge.plataforma { background: #e8eefc; color: #1d4ed8; border-color: #bfdbfe; }
+.vin-smart-badge.wmi { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.vin-smart-badge.anio { background: #f3f4f6; color: #374151; border-color: #e5e7eb; }
+
+.piezas-comunes-panel {
+    margin: 10px 0 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--fondo-pagina);
+    border: 1px solid var(--borde-suave);
+}
+.pc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+.pc-title-wrap { display: flex; flex-direction: column; gap: 2px; }
+.pc-title { font-size: 0.84rem; color: var(--texto-principal); }
+.pc-sub { font-size: 0.71rem; color: var(--texto-secundario); }
+.pc-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pc-toggle-otros, .pc-btn-fijar-manual {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--borde-suave);
+    background: var(--fondo-tarjeta);
+    color: var(--texto-principal);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.pc-toggle-otros:hover, .pc-btn-fijar-manual:hover { background: var(--fondo-suave); border-color: #bfb69e; }
+.pc-toggle-otros.activo { background: #fff4d6; border-color: #d97706; color: #92400e; }
+
+.pc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 8px;
+}
+.pc-chip {
+    display: flex;
+    align-items: stretch;
+    background: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-suave);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.pc-chip:hover { transform: translateY(-1px); border-color: #b7ad96; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06); }
+.pc-chip-fav { border-color: #f59e0b; background: #fffdf5; }
+.pc-chip-other { border-style: dashed; border-color: #d97706; background: #fffaf0; }
+
+.pc-chip-main {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    background: transparent;
+    border: none;
+    padding: 7px 9px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.pc-chip-top { display: flex; align-items: center; gap: 5px; font-size: 0.76rem; color: var(--texto-principal); }
+.pc-chip-top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-badge { font-size: 10px; font-weight: 800; flex-shrink: 0; }
+.pc-badge.freq { color: #c2410c; }
+.pc-stock {
+    margin-left: auto;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+.pc-stock.ok { background: #e4f2e8; color: #166534; }
+.pc-stock.zero { background: #fbeae8; color: #b83227; }
+.pc-stock.cloud { background: #e8eefc; color: #1d4ed8; }
+.pc-chip-desc {
+    font-size: 0.71rem;
+    color: var(--texto-secundario);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.pc-chip-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 1px; }
+.pc-price { font-size: 0.73rem; font-weight: 800; color: #002C5F; }
+.pc-price.muted { color: var(--texto-secundario); font-weight: 600; }
+.pc-warn-year {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #92400e;
+    background: #fef3c7;
+    padding: 1px 5px;
+    border-radius: 6px;
+}
+.pc-nota-ver {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #1d4ed8;
+    background: #e8eefc;
+    padding: 1px 5px;
+    border-radius: 6px;
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pc-chip-star {
+    width: 28px;
+    flex-shrink: 0;
+    border: none;
+    border-left: 1px solid var(--borde-suave);
+    background: rgba(0, 0, 0, 0.02);
+    color: #94a3b8;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.pc-chip-star:hover { background: #fef3c7; color: #d97706; }
+.pc-chip-star.activa { color: #d97706; background: #fef9c3; }
+.pc-empty { font-size: 0.76rem; color: var(--texto-secundario); padding: 4px 2px; }
+
+.btn-fav-row {
+    background: #f8fafc;
+    color: #94a3b8;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+}
+.btn-fav-row:hover { background: #fef3c7; color: #d97706; border-color: #f59e0b; }
+.btn-fav-row.activa { background: #fef9c3; color: #d97706; border-color: #f59e0b; }
+
+.alerta-consumo-asesor {
+    margin-top: 3px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    font-size: 10.5px;
+    font-weight: 700;
+}

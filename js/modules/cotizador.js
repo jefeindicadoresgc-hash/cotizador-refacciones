@@ -9,6 +9,14 @@ import {
     registrarPiezasSinExistencia
 } from "./catalogoCotizadas.js";
 import { obtenerEvaluacionStockPromedio } from "./pedido.js";
+import {
+    inferirVehiculoDesdeVin,
+    aprenderRelacionVinModelo,
+    registrarUsoPiezasCotizadas,
+    renderPanelPiezasComunes,
+    esPiezaFavoritaModelo,
+    alternarFavoritoPiezaComun
+} from "./cotizadorInteligente.js";
 
 window.sistemaDesbloqueado = false;
 window.cotizacionGuardadaEnNube = false;
@@ -20,6 +28,35 @@ let modeloSyncTimer = null;
 function obtenerModeloActualInput() {
     return (document.getElementById("modelo")?.value || "").trim();
 }
+
+function obtenerAnioActualInput() {
+    return (document.getElementById("anio-vehiculo")?.value || "").trim();
+}
+
+function pintarSmartBadgeVin(texto = "", tipo = "") {
+    const el = document.getElementById("vin-smart-badge");
+    if (!el) return;
+    if (!texto) {
+        el.style.display = "none";
+        el.textContent = "";
+        el.className = "vin-smart-badge";
+        return;
+    }
+    el.style.display = "inline-flex";
+    el.textContent = texto;
+    el.className = `vin-smart-badge ${tipo}`;
+}
+
+window.refrescarDisponibilidadCotizador = function () {
+    const tbody = document.querySelector("#tabla-refacciones tbody");
+    if (!tbody || !window.sistemaDesbloqueado) return;
+    tbody.querySelectorAll("tr").forEach((tr) => {
+        const npInput = tr.querySelector(".num-parte");
+        if (npInput && npInput.value.trim()) {
+            window.verificarPieza(npInput, true);
+        }
+    });
+};
 
 function pintarPillCarpetaModelo(modeloRaw) {
     const pill = document.getElementById("modelo-carpeta-pill");
@@ -43,10 +80,12 @@ function pintarPillCarpetaModelo(modeloRaw) {
 async function sincronizarModeloActivoCotizador(modeloRaw) {
     const raw = String(modeloRaw || "").trim();
     pintarPillCarpetaModelo(raw);
+    renderPanelPiezasComunes(raw, obtenerAnioActualInput());
     if (!raw) return;
 
     const res = await asegurarModeloCargado(raw);
     pintarPillCarpetaModelo(raw);
+    renderPanelPiezasComunes(raw, obtenerAnioActualInput());
 
     // Si acaba de descargar piezas nuevas de este vehículo, re-verifica filas no encontradas sin precio
     if (res && res.descargado) {
@@ -92,6 +131,7 @@ window.limpiarFormularioCotizacion = function () {
     const counter = document.getElementById("vin-counter");
     const histBadge = document.getElementById("vin-historial-badge");
     const modelo = document.getElementById("modelo");
+    const anio = document.getElementById("anio-vehiculo");
     const tel = document.getElementById("telefono-cliente");
     const tipo = document.getElementById("tipo-cotizacion");
     const quickInput = document.getElementById("quick-search-pieza");
@@ -110,7 +150,10 @@ window.limpiarFormularioCotizacion = function () {
         histBadge.innerHTML = "";
     }
     if (modelo) modelo.value = "";
+    if (anio) anio.value = "";
     pintarPillCarpetaModelo("");
+    pintarSmartBadgeVin("");
+    renderPanelPiezasComunes("", "");
     if (tel) tel.value = "";
     if (tipo) tipo.selectedIndex = 0;
     if (quickInput) quickInput.value = "";
@@ -207,12 +250,17 @@ function renderQuickDropdown() {
         const ubiFisica = window.ubicacionesAlmacen?.[p.cleanSerie]?.ubicacionStr;
         const carpetaLbl = p.modeloLabel || "GENERAL";
         const ubi = ubiFisica || (p._fromCloudCatalog ? `Carpeta ${carpetaLbl}` : "Sin ubic.");
+        const dispInfo = p._fromCloudCatalog
+            ? { disponibleReal: 0, consumidoHoy: 0 }
+            : (typeof window.obtenerDisponibleReal === "function"
+                ? window.obtenerDisponibleReal(p)
+                : { disponibleReal: Number(p.disponible || 0), consumidoHoy: 0 });
         const stockBadge = p._fromCloudCatalog
             ? `<span class="qs-stock-cloud${p._esModeloActivo ? " qs-stock-cloud-match" : ""}">🚗 ${escapeHTML(carpetaLbl)}${p.fecha ? ` · ${escapeHTML(p.fecha)}` : ""}</span>`
-            : p.disponible > 0
-                ? `<span class="qs-stock-ok">${escapeHTML(p.disponible)} pz</span>`
-                : `<span class="qs-stock-zero">Agotado</span>`;
-        const evalQs = obtenerEvaluacionStockPromedio(p.cleanSerie, p._fromCloudCatalog ? 0 : p.disponible, 1);
+            : dispInfo.disponibleReal > 0
+                ? `<span class="qs-stock-ok">${escapeHTML(dispInfo.disponibleReal)} pz${dispInfo.consumidoHoy > 0 ? ` (−${dispInfo.consumidoHoy})` : ""}</span>`
+                : `<span class="qs-stock-zero">Agotado${dispInfo.consumidoHoy > 0 ? ` (−${dispInfo.consumidoHoy} ase.)` : ""}</span>`;
+        const evalQs = obtenerEvaluacionStockPromedio(p.cleanSerie, dispInfo.disponibleReal, 1);
         const pedirBadge = evalQs?.requierePedir
             ? ` <span class="qs-stock-low" title="Prom. 6M: ${evalQs.avg.toFixed(1)}/mes · Meta: ${evalQs.umbral} · Sugerido pedir: ${evalQs.sugeridoPedir} pz">📦 Pedir</span>`
             : "";
@@ -360,9 +408,37 @@ document.addEventListener("input", async (e) => {
             inputElement.style.borderColor = "#008A4B";
             if (counter) counter.style.color = "#008A4B";
             window.desbloquearSistema();
-            await window.verificarHistorialVIN(vinLimpio);
-            // Enfocar buscador rápido si el modelo ya quedó lleno
+
+            // 1. Inferencia inteligente inmediata desde relaciones del VIN (Año + Modelo/Versión)
+            const inferido = inferirVehiculoDesdeVin(vinLimpio);
             const modInput = document.getElementById("modelo");
+            const anioInput = document.getElementById("anio-vehiculo");
+
+            if (anioInput && inferido.anio) {
+                anioInput.value = inferido.anio;
+            }
+            if (modInput && inferido.modelo && !modInput.value.trim()) {
+                modInput.value = inferido.modelo;
+                sincronizarModeloActivoCotizador(inferido.modelo);
+            }
+
+            if (inferido.origen === "aprendido_exacto") {
+                pintarSmartBadgeVin(`🧠 VIN reconocido (${inferido.modelo} ${inferido.anio})`, "exacto");
+            } else if (inferido.origen === "aprendido_plataforma") {
+                pintarSmartBadgeVin(`🧠 Plataforma VIN (${inferido.modelo} ${inferido.anio})`, "plataforma");
+            } else if (inferido.origen === "wmi_hyundai") {
+                pintarSmartBadgeVin(`⚡ Auto VIN (${inferido.modelo} ${inferido.anio})`, "wmi");
+            } else if (inferido.anio) {
+                pintarSmartBadgeVin(`📅 Año ${inferido.anio} por VIN`, "anio");
+            } else {
+                pintarSmartBadgeVin("");
+            }
+
+            // 2. Verificar historial exacto de ese VIN en Firestore (prioridad si ya se cotizó antes)
+            await window.verificarHistorialVIN(vinLimpio);
+            renderPanelPiezasComunes(modInput?.value || "", anioInput?.value || "");
+
+            // Enfocar buscador rápido si el modelo ya quedó lleno
             const quickInput = document.getElementById("quick-search-pieza");
             if (modInput && modInput.value.trim() && quickInput) {
                 quickInput.focus();
@@ -377,18 +453,23 @@ document.addEventListener("input", async (e) => {
                 histBadge.style.display = "none";
                 histBadge.innerHTML = "";
             }
+            pintarSmartBadgeVin("");
+            renderPanelPiezasComunes("", "");
             window.bloquearSistema();
         }
         return;
     }
 
-    if (e.target.id === "modelo") {
-        const val = e.target.value;
+    if (e.target.id === "modelo" || e.target.id === "anio-vehiculo") {
+        const val = obtenerModeloActualInput();
         pintarPillCarpetaModelo(val);
-        if (modeloSyncTimer) clearTimeout(modeloSyncTimer);
-        modeloSyncTimer = setTimeout(() => {
-            sincronizarModeloActivoCotizador(val);
-        }, 350);
+        renderPanelPiezasComunes(val, obtenerAnioActualInput());
+        if (e.target.id === "modelo") {
+            if (modeloSyncTimer) clearTimeout(modeloSyncTimer);
+            modeloSyncTimer = setTimeout(() => {
+                sincronizarModeloActivoCotizador(val);
+            }, 350);
+        }
         return;
     }
 
@@ -570,13 +651,20 @@ window.verificarHistorialVIN = async function (vin) {
 
         if (!qs.empty) {
             let ultimoModelo = "";
+            let ultimoAnio = "";
             qs.forEach((docSnap) => {
-                if (docSnap.data().modelo) ultimoModelo = docSnap.data().modelo;
+                const d = docSnap.data();
+                if (d.modelo) ultimoModelo = d.modelo;
+                if (d.anio) ultimoAnio = d.anio;
             });
             const modInput = document.getElementById("modelo");
-            if (ultimoModelo && modInput && !modInput.value.trim()) {
+            const anioInput = document.getElementById("anio-vehiculo");
+            if (ultimoModelo && modInput) {
                 modInput.value = ultimoModelo;
                 sincronizarModeloActivoCotizador(ultimoModelo);
+            }
+            if (ultimoAnio && anioInput && !anioInput.value.trim()) {
+                anioInput.value = ultimoAnio;
             }
             if (histBadge) {
                 const count = qs.size;
@@ -633,10 +721,21 @@ window.verificarPieza = function (inputElement, mantenerPrecio = false) {
     ubiInput.value = ubicacionFisica || "N/A";
 
     const inv = buscarPiezaO1(numLimpio);
+    const dispInfo = inv && typeof window.obtenerDisponibleReal === "function"
+        ? window.obtenerDisponibleReal(inv)
+        : { disponibleBase: inv ? (Number(inv.disponible) || 0) : 0, consumidoHoy: 0, disponibleReal: inv ? (Number(inv.disponible) || 0) : 0 };
     const modeloActual = obtenerModeloActualInput();
     const catCloud = buscarEnCatalogoCotizadas(numLimpio, modeloActual);
     const cantCotizada = Math.max(1, parseFloat(tr.querySelector(".canti")?.value) || 1);
-    const evalStock = obtenerEvaluacionStockPromedio(numLimpio, inv ? (Number(inv.disponible) || 0) : 0, cantCotizada);
+    const evalStock = obtenerEvaluacionStockPromedio(numLimpio, dispInfo.disponibleReal, cantCotizada);
+
+    const btnFavRow = tr.querySelector(".btn-fav-row");
+    if (btnFavRow) {
+        const esFav = esPiezaFavoritaModelo(modeloActual, inputElement.value);
+        btnFavRow.classList.toggle("activa", esFav);
+        btnFavRow.textContent = esFav ? "★" : "☆";
+        btnFavRow.title = esFav ? "Quitar de piezas comunes del modelo" : "Fijar como pieza común para este modelo/año";
+    }
 
     if (inv) {
         encontrada = true;
@@ -645,15 +744,18 @@ window.verificarPieza = function (inputElement, mantenerPrecio = false) {
             descInput.value = descInvValida ? inv.descripcion : (catCloud?.descripcion || inv.descripcion || "");
         }
 
-        if (inv.disponible > 0) {
+        if (dispInfo.disponibleReal > 0) {
             if (!mantenerPrecio && (cambioDePieza || precioInput.value === "" || parseFloat(precioInput.value) === 0)) {
                 precioInput.value = Number(inv.precio || 0).toFixed(2);
             }
             const estiloDisp = evalStock?.requierePedir
                 ? "text-align:center; background:#fff7ed; color:#b45309; font-weight:bold; width:100%; border:1px solid #d97706; padding:4px;"
                 : "text-align:center; background:#e6ffe6; color:#008A4B; font-weight:bold; width:100%; border:1px solid #008A4B; padding:4px;";
-            tdDisp.innerHTML = `<input type="text" class="disp-pieza" value="${escapeHTML(inv.disponible)}" readonly style="${estiloDisp}">`;
-            alertasHTML += `<div style="color:${evalStock?.requierePedir ? "#b45309" : "#008A4B"}; font-size:11px; font-weight:bold;">${evalStock?.requierePedir ? "⚠️" : "✅"} ALMACÉN: ${escapeHTML(inv.disponible)} pz</div>`;
+            tdDisp.innerHTML = `<input type="text" class="disp-pieza" value="${escapeHTML(dispInfo.disponibleReal)}" readonly style="${estiloDisp}">`;
+            alertasHTML += `<div style="color:${evalStock?.requierePedir ? "#b45309" : "#008A4B"}; font-size:11px; font-weight:bold;">${evalStock?.requierePedir ? "⚠️" : "✅"} ALMACÉN: ${escapeHTML(dispInfo.disponibleReal)} pz</div>`;
+            if (dispInfo.consumidoHoy > 0) {
+                alertasHTML += `<div class="alerta-consumo-asesor">⚡ −${dispInfo.consumidoHoy} pz descontada(s) hoy por adicional de asesor (base: ${dispInfo.disponibleBase})</div>`;
+            }
         } else {
             const precioInv = Number(inv.precio) || 0;
             const precioCloud = Number(catCloud?.precio) || 0;
@@ -664,6 +766,9 @@ window.verificarPieza = function (inputElement, mantenerPrecio = false) {
                 <option value="0">0</option><option value="BO">BO</option><option value="PDC">PDC</option>
             </select>`;
             alertasHTML += `<div style="color:#888; font-size:11px; font-weight:bold;">❌ Agotado (BO/PDC)</div>`;
+            if (dispInfo.consumidoHoy > 0) {
+                alertasHTML += `<div class="alerta-consumo-asesor">⚡ Sin stock hoy: −${dispInfo.consumidoHoy} pz vendida(s) como adicional por asesor</div>`;
+            }
 
             if (catCloud && precioCloud > 0) {
                 const modTag = escapeHTML(catCloud.modeloLabel || "GENERAL");
@@ -765,8 +870,11 @@ window.agregarFila = function (enfocarNuevo = false) {
         <td style="vertical-align: top;"><input type="number" class="precio" min="0" step="0.01" placeholder="0.00" ${disabledAttr} oninput="window.calcularTotales()" style="text-align: right;"></td>
         <td class="importe-lbl" style="text-align: right; font-weight:bold; vertical-align: middle;">$0.00</td>
         <td style="text-align: center; vertical-align: top;">
-            <button type="button" class="btn-pildora" title="Localizar en Mapa" ${disabledAttr} style="padding:4px 7px; font-size:12px; margin-bottom:4px;" onclick="window.localizarPiezaCotizador(this)">📍</button>
-            <button type="button" class="btn-danger" ${disabledAttr} style="padding:4px 8px;" onclick="window.eliminarFilaCotizacion(this)">X</button>
+            <div style="display:inline-flex; gap:3px; align-items:center; justify-content:center; flex-wrap:wrap;">
+                <button type="button" class="btn-fav-row" title="Fijar como pieza común para este modelo/año" ${disabledAttr} onclick="window.fijarFilaComoComun(this)">☆</button>
+                <button type="button" class="btn-pildora" title="Localizar en Mapa" ${disabledAttr} style="padding:4px 7px; font-size:12px;" onclick="window.localizarPiezaCotizador(this)">📍</button>
+                <button type="button" class="btn-danger" ${disabledAttr} style="padding:4px 8px;" onclick="window.eliminarFilaCotizacion(this)">X</button>
+            </div>
         </td>
     `;
     const descInput = tr.querySelector(".descripcion");
@@ -799,6 +907,25 @@ window.eliminarFilaCotizacion = function (btn) {
         window.agregarFila(true);
     }
     window.calcularTotales();
+};
+
+window.fijarFilaComoComun = async function (btn) {
+    const tr = btn?.closest("tr");
+    if (!tr) return;
+    const serie = (tr.querySelector(".num-parte")?.value || "").trim().toUpperCase();
+    const desc = (tr.querySelector(".descripcion")?.value || "").trim().toUpperCase();
+    if (!serie) {
+        Swal.fire({ toast: true, position: "top-end", icon: "warning", title: "Escribe primero un número de parte.", showConfirmButton: false, timer: 1800 });
+        return;
+    }
+    const esFav = await alternarFavoritoPiezaComun({
+        modeloRaw: obtenerModeloActualInput(),
+        anioRaw: obtenerAnioActualInput(),
+        serie,
+        descripcion: desc
+    });
+    btn.classList.toggle("activa", Boolean(esFav));
+    btn.textContent = esFav ? "★" : "☆";
 };
 
 window.localizarPiezaCotizador = function (btn) {
@@ -863,9 +990,12 @@ window.abrirBuscadorPiezas = function (texto, trActual) {
     resultados.forEach(p => {
         const row = document.createElement("tr");
         row.style.cursor = "pointer";
+        const dispReal = !p._fromCloudCatalog && typeof window.obtenerDisponibleReal === "function"
+            ? window.obtenerDisponibleReal(p).disponibleReal
+            : Number(p.disponible || 0);
         const dispCell = p._fromCloudCatalog
             ? `<td style="color:var(--color-info); font-weight:bold; font-size:11px;">🚗 ${escapeHTML(p.modeloLabel || "GENERAL")}${p.fecha ? `<br><small>${escapeHTML(p.fecha)}</small>` : ""}</td>`
-            : `<td style="color:${p.disponible > 0 ? "green" : "red"}; font-weight:bold;">${escapeHTML(p.disponible)}</td>`;
+            : `<td style="color:${dispReal > 0 ? "green" : "red"}; font-weight:bold;">${escapeHTML(dispReal)}</td>`;
         row.innerHTML = `
             <td style="font-weight:bold;">${escapeHTML(p.serie)}</td>
             <td>${escapeHTML(p.descripcion || "SIN DESCRIPCIÓN")}</td>
@@ -927,6 +1057,7 @@ window.procesarCotizacion = async function (generarPDF = false) {
     const fecha = document.getElementById("fecha")?.value || getTodayDDMMYYYY();
     const vin = document.getElementById("vin")?.value || "";
     const modelo = document.getElementById("modelo")?.value || "";
+    const anio = obtenerAnioActualInput();
     const tipo = document.getElementById("tipo-cotizacion")?.value || "MOSTRADOR";
 
     const refaccionesParaPDF = [];
@@ -977,6 +1108,7 @@ window.procesarCotizacion = async function (generarPDF = false) {
                 fecha,
                 vin,
                 modelo,
+                anio,
                 tipoCotizacion: tipo,
                 refacciones: refaccionesParaDB,
                 totales: { subtotal, iva, total },
@@ -987,6 +1119,10 @@ window.procesarCotizacion = async function (generarPDF = false) {
             Swal.fire("Error", "No se pudo guardar en la nube.", "error");
             return false;
         }
+
+        // Aprendizaje automático VIN → Modelo/Año + ranking de piezas frecuentes (no bloquean el PDF)
+        aprenderRelacionVinModelo(vin, modelo, anio).catch(() => {});
+        registrarUsoPiezasCotizadas(modelo, anio, refaccionesParaDB).catch(() => {});
 
         // Guardar/actualizar en lote las piezas sin existencia en la carpeta del modelo (no bloquea el PDF)
         try {
@@ -1015,7 +1151,8 @@ window.procesarCotizacion = async function (generarPDF = false) {
         docPdf.text(`Folio: ${folio}`, 14, 38);
         docPdf.text(`Fecha: ${fecha}`, 14, 44);
         docPdf.text(`VIN: ${vin}`, 14, 50);
-        docPdf.text(`Vehículo: ${modelo.toUpperCase()}`, 14, 56);
+        const vehiculoPdf = anio && !modelo.includes(anio) ? `${modelo.toUpperCase()} ${anio}` : modelo.toUpperCase();
+        docPdf.text(`Vehículo: ${vehiculoPdf}`, 14, 56);
         docPdf.text(`Tipo: ${tipo}`, 145, 38);
 
         docPdf.autoTable({
@@ -1074,7 +1211,8 @@ window.procesarCotizacion = async function (generarPDF = false) {
             "4. Precios y existencias sujetos a cambio sin previo aviso. Vigencia de 5 días hábiles.",
             "5. La disponibilidad mostrada es de carácter informativo y está sujeta a venta previa.",
             "6. Tiempos de entrega en Backorder sujetos a logística del fabricante.",
-            "7. Para todos los pedidos se requiere un anticipo del 100% del valor de la pieza."
+            "7. Para todos los pedidos se requiere un anticipo del 100% del valor de la pieza.",
+            "8. Una vez pagada la refacción o el anticipo, no se aceptan cancelaciones del pedido."
         ];
 
         finalY += 6;

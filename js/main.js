@@ -3,8 +3,9 @@ import { db } from "./config/firebase.js";
 import { collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { escapeHTML, formatMoney, getTodayDDMMYYYY, isSameDayEsMX, parseDDMMYYYYToTime } from "./utils/formatters.js";
 import { cargarSobrantesDesdeDB } from "./modules/sobrantes.js";
-import { cargarInventarioDesdeDB, actualizarBannerInventario } from "./modules/inventario.js";
+import { cargarInventarioDesdeDB, actualizarBannerInventario, inicializarMonitorConsumosDia } from "./modules/inventario.js";
 import { cargarCatalogoCotizadasDesdeDB } from "./modules/catalogoCotizadas.js";
+import { cargarCotizadorInteligenteDesdeDB } from "./modules/cotizadorInteligente.js";
 import { cargarObsoletosDesdeDB } from "./modules/obsoletos.js";
 import { cargarEstadisticoDesdeDB, actualizarBannerEstadistico } from "./modules/pedido.js";
 import { recrearCotizacion } from "./modules/recrear.js";
@@ -94,9 +95,13 @@ window.onload = async () => {
         cargarSobrantesDesdeDB(),
         cargarInventarioDesdeDB(),
         cargarCatalogoCotizadasDesdeDB(),
+        cargarCotizadorInteligenteDesdeDB(),
         cargarObsoletosDesdeDB(),
         cargarEstadisticoDesdeDB()
     ]);
+
+    // Monitor en vivo de piezas vendidas como Adicional por Asesores (descuento de disponibilidad en tiempo real)
+    inicializarMonitorConsumosDia();
 
     // Monitor ligero en tiempo real de Control de Órdenes y Prepiking Citas (badge + Lepa)
     inicializarMonitorOrdenesPedidos();

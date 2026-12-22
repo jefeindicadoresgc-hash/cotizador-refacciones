@@ -4,22 +4,30 @@
 // ============================================================================
 
 export const AVISO_NOVEDADES_ACTIVO = true;
-export const VERSION_AVISO_NOVEDADES = "v2026_12_20";
+export const VERSION_AVISO_NOVEDADES = "v2026_12_21";
 
 const STORAGE_KEY = `hyundai_aviso_novedades_${VERSION_AVISO_NOVEDADES}_refacciones`;
 
 const PUNTOS_REFACCIONES = [
     {
-        titulo: "Nuevo módulo “Prepiking Citas”",
-        texto: "Ya está disponible en tu menú para revisar las citas programadas del próximo día laboral y validar con anticipación si cuentas con las refacciones."
+        titulo: "Cotizador Inteligente por VIN",
+        texto: "Al escribir los 17 dígitos del VIN ahora se detecta en automático el Año Modelo y el Vehículo, aprendiendo nuevas versiones con cada cotización guardada."
     },
     {
-        titulo: "Confirmar o Rechazar con aviso automático",
-        texto: "Puedes Confirmar disponibilidad o Rechazar anotando qué pieza falta; al rechazar, Lepa avisa automáticamente a Control de Citas para reprogramar la cita."
+        titulo: "Piezas Frecuentes y Favoritas por Modelo/Año",
+        texto: "Arriba de la tabla aparecerán las piezas más cotizadas para ese vehículo y año para agregarlas con 1 clic. Puedes fijar tus favoritas manualmente con ⭐ (y consultar otros años con aviso de versión)."
     },
     {
-        titulo: "Pantalla más amplia",
-        texto: "El menú lateral ahora inicia minimizado para trabajar con mayor comodidad."
+        titulo: "Disponibilidad en vivo con Asesores",
+        texto: "Cuando un asesor registre un adicional vendido con número de parte, la existencia se descontará al instante en tu cotizador e inventario para evitar vender dos veces la misma pieza."
+    },
+    {
+        titulo: "Año del vehículo en Prepiking Citas",
+        texto: "Cada cita en el apartado Prepiking Citas ahora muestra visible el año modelo de la unidad."
+    },
+    {
+        titulo: "Nueva cláusula en Cotizaciones",
+        texto: "Se agregó el punto 8 en Términos y Condiciones: “Una vez pagada la refacción o el anticipo, no se aceptan cancelaciones del pedido.”"
     }
 ];
 
